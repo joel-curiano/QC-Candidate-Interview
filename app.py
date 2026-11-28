@@ -969,17 +969,21 @@ if st.session_state.get("assessment_phase", "mcq") == "mcq":
                 f"Questions {first_question_index + 1}-{first_question_index + len(visible_questions)} "
                 f"of {len(mcq_questions)}"
             )
+            def go_to_mcq_page(target_page: int) -> None:
+                st.session_state.assessment_mcq_page = target_page
+                save_current_assessment_draft(user["id"])
+
             for number, question in enumerate(visible_questions, first_question_index + 1):
                 answer_key = f"answer_{question['id']}"
                 options = st.session_state.assessment_mcq_options[question["id"]]
-                if answer_key not in st.session_state:
-                    saved_answer = responses.get(question["id"])
-                    if saved_answer in options:
-                        st.session_state[answer_key] = saved_answer
+                saved_answer = responses.get(question["id"])
+                default_index = options.index(saved_answer) if saved_answer in options else None
+                if saved_answer in options and st.session_state.get(answer_key) is None:
+                    st.session_state[answer_key] = saved_answer
                 st.radio(
                     f"{number}. {question['question_text']}",
                     options,
-                    index=None,
+                    index=default_index,
                     key=answer_key,
                     disabled=is_mcq_expired,
                     on_change=save_assessment_answer,
@@ -987,23 +991,21 @@ if st.session_state.get("assessment_phase", "mcq") == "mcq":
                 )
             if total_pages > 1:
                 previous_column, page_column, next_column = st.columns([1, 2, 1])
-                if previous_column.button(
+                previous_column.button(
                     "Previous questions",
                     key="previous_mcq_page",
                     disabled=page_index == 0,
-                ):
-                    st.session_state.assessment_mcq_page = page_index - 1
-                    save_current_assessment_draft(user["id"])
-                    st.rerun(scope="fragment")
+                    on_click=go_to_mcq_page,
+                    args=(page_index - 1,),
+                )
                 page_column.caption(f"Page {page_index + 1} of {total_pages}")
-                if next_column.button(
+                next_column.button(
                     "Next questions",
                     key="next_mcq_page",
                     disabled=page_index == total_pages - 1,
-                ):
-                    st.session_state.assessment_mcq_page = page_index + 1
-                    save_current_assessment_draft(user["id"])
-                    st.rerun(scope="fragment")
+                    on_click=go_to_mcq_page,
+                    args=(page_index + 1,),
+                )
             st.info(
                 "Each selected answer is saved automatically. "
                 "You have six minutes for each Essay question after continuing."

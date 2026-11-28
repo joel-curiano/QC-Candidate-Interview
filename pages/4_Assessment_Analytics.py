@@ -3,7 +3,7 @@ import re
 
 import streamlit as st
 
-from assessment_analytics import analytics_pdf_bytes, summarize_assessments
+from assessment_analytics import analytics_pdf_bytes, project_results_chart_html, summarize_assessments
 from shared import (
     cached_submissions,
     inject_global_styles,
@@ -91,21 +91,7 @@ st.markdown(
 if not visible_project_rows:
     st.info("No submitted assessments are available to analyze.")
 else:
-    chart_data = [
-        {
-            "Project": row["project"],
-            "Pass": row["passed"],
-            "Fail": row["failed"],
-            "Pending Review": row["pending"],
-        }
-        for row in visible_project_rows
-    ]
-    st.bar_chart(
-        chart_data,
-        x="Project",
-        y=["Pass", "Fail", "Pending Review"],
-        color=["#16A34A", "#DC2626", "#F97316"],
-    )
+    st.markdown(project_results_chart_html(visible_project_rows), unsafe_allow_html=True)
 
     table_rows = [
         {

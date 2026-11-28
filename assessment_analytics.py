@@ -279,3 +279,57 @@ def analytics_pdf_bytes(submissions: list[dict], selected_project: str) -> bytes
         )
     document.build(story, canvasmaker=NumberedCanvas)
     return output.getvalue()
+
+
+def project_results_chart_html(project_rows: list[dict]) -> str:
+    """Build a static HTML stacked bar chart for project results without Vega JS."""
+    if not project_rows:
+        return ""
+    max_total = max((int(row.get("total", 0)) for row in project_rows), default=1)
+    max_total = max(max_total, 1)
+    series = (
+        ("passed", "Pass", "#16A34A"),
+        ("failed", "Fail", "#DC2626"),
+        ("pending", "Pending Review", "#F97316"),
+    )
+    legend_items = "".join(
+        f'<span style="display:inline-flex;align-items:center;gap:6px;margin-right:16px;font-size:13px;">'
+        f'<span style="width:12px;height:12px;border-radius:3px;background:{color};display:inline-block;"></span>'
+        f'{escape(label)}</span>'
+        for _, label, color in series
+    )
+    rows_html = []
+    for row in project_rows:
+        project_name = escape(str(row.get("project") or "Unassigned"))
+        total = int(row.get("total", 0))
+        segments = []
+        for key, label, color in series:
+            count = int(row.get(key, 0))
+            if count <= 0:
+                continue
+            width_pct = (count / max_total) * 100
+            segments.append(
+                f'<div title="{escape(project_name)} - {escape(label)}: {count}" '
+                f'style="width:{width_pct:.2f}%;background:{color};height:24px;'
+                f'display:flex;align-items:center;justify-content:center;color:#FFFFFF;'
+                f'font-size:12px;font-weight:600;overflow:hidden;white-space:nowrap;">'
+                f'{count}</div>'
+            )
+        bar_inner = "".join(segments) if segments else ""
+        rows_html.append(
+            f'<div style="display:flex;align-items:center;gap:12px;margin:8px 0;">'
+            f'<div style="width:180px;flex-shrink:0;font-size:13px;font-weight:500;'
+            f'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="{project_name}">'
+            f'{project_name}</div>'
+            f'<div style="flex:1;display:flex;align-items:center;background:rgba(128,128,128,0.14);'
+            f'border-radius:4px;overflow:hidden;height:24px;">{bar_inner}</div>'
+            f'<div style="width:36px;flex-shrink:0;text-align:right;font-size:13px;font-weight:600;">'
+            f'{total}</div>'
+            f'</div>'
+        )
+    return (
+        '<div style="padding:8px 0 14px 0;">'
+        f'<div style="display:flex;flex-wrap:wrap;align-items:center;margin-bottom:10px;">{legend_items}</div>'
+        f'{"".join(rows_html)}'
+        '</div>'
+    )

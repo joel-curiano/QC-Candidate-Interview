@@ -83,3 +83,48 @@ def test_expired_mcq_proceeds_to_essay_and_marks_blanks(mcq_app):
         1: 'B',
         2: '[Unanswered - time expired]',
     }
+
+
+def test_pagination_preserves_answers_when_returning_to_previous_page():
+    source = (Path(__file__).parents[1] / 'app.py').read_text(encoding='utf-8')
+    phase = source.split('# ---- MCQ phase ----', 1)[1].split('# ---- Essay phase ----', 1)[0]
+    setup = '''
+import streamlit as st
+import time
+MCQ_TIME_LIMIT_SECONDS = 2400
+MCQ_QUESTIONS_PER_PAGE = 5
+user = {'id': 1}
+mcq_questions = [{'id': i, 'question_text': f'Question {i}'} for i in range(1, 7)]
+st.session_state.setdefault('assessment_mcq_options', {i: ['A', 'B'] for i in range(1, 7)})
+responses = st.session_state.setdefault('assessment_responses', {})
+def countdown_timer(*args):
+    pass
+def save_current_assessment_draft(*args):
+    pass
+def save_assessment_answer(candidate_id, question_id):
+    responses[question_id] = st.session_state[f'answer_{question_id}']
+def is_unanswered(question_id):
+    return not st.session_state.get(f'answer_{question_id}', responses.get(question_id, ''))
+'''
+    test_file = Path(__file__).parents[1] / '.cache' / 'mcq_pagination_test.py'
+    test_file.parent.mkdir(exist_ok=True)
+    test_file.write_text(setup + phase, encoding='utf-8')
+    app = AppTest.from_file(str(test_file)).run()
+
+    app.radio[0].set_value('B').run()
+    app.radio[2].set_value('A').run()
+    click(app, 'Next questions')
+    assert len(app.radio) == 1
+    app.radio[0].set_value('B').run()
+
+    click(app, 'Previous questions')
+    assert len(app.radio) == 5
+    assert app.radio[0].value == 'B'
+    assert app.radio[1].value is None
+    assert app.radio[2].value == 'A'
+    assert app.radio[3].value is None
+    assert app.radio[4].value is None
+
+    click(app, 'Next questions')
+    assert len(app.radio) == 1
+    assert app.radio[0].value == 'B'

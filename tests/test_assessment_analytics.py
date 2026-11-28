@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from assessment_analytics import analytics_pdf_bytes, summarize_assessments
+from assessment_analytics import analytics_pdf_bytes, project_results_chart_html, summarize_assessments
 import shared
 
 
@@ -178,3 +178,19 @@ def test_analytics_page_renders_for_reviewer(monkeypatch):
         "Pass rate": "0.0%",
         "Fail rate": "100.0%",
     }
+
+
+def test_project_results_chart_html_escapes_names_and_avoids_vega_embed():
+    html_output = project_results_chart_html(
+        [
+            {"project": "Project <A>", "total": 4, "passed": 2, "failed": 1, "pending": 1},
+            {"project": "Project B", "total": 1, "passed": 0, "failed": 1, "pending": 0},
+        ]
+    )
+    assert "Project &lt;A&gt;" in html_output
+    assert "Project B" in html_output
+    assert "#16A34A" in html_output
+    assert "#DC2626" in html_output
+    assert "#F97316" in html_output
+    assert "embed" not in html_output.lower()
+    assert project_results_chart_html([]) == ""

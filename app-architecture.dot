@@ -28,7 +28,7 @@ digraph QCCandidateInterview {
     candidate [label="Candidate", fillcolor="#DCFCE7"];
     staff [label="Reviewer or Admin", fillcolor="#FEF3C7"];
 
-    choose [label="Choose scheduled\ndiscipline"];
+    choose [label="Load scheduled\ndiscipline and role"];
     assessment [label="Randomized MCQ pages of five\n(60% easy, 20% moderate, 20% difficult),\nessay, oral and practical assessment"];
     draft [label="Persist draft and timer state,\nincluding authorized suspended timers\nand a 10-second resume buffer"];
     submit [label="Submit assessment"];
@@ -37,14 +37,15 @@ digraph QCCandidateInterview {
     create [label="Create candidate and\nreviewer accounts"];
     confirm_delete_candidate [label="Confirm permanent\ncandidate account deletion"];
     delete_candidate [label="Delete candidate account\nand assessment data"];
-    restart_assessment [label="Restart an in-progress\ncandidate assessment", fillcolor="#FEF3C7"];
+    restart_assessment [label="Restart or submit an in-progress\ncandidate assessment draft", fillcolor="#FEF3C7"];
+    retest [label="Issue candidate retest\n(delete prior submission and draft)"];
     schedule [label="Schedule assessment date, discipline, role,\ntemporary login credentials and sign-out suspension permission"];
     question_bank [label="Manage disciplines\nand questions"];
     review [label="Review assessments\n(project and discipline filters)"];
     assessment_project [label="Reassign one assessment\nto a project"];
     analytics [label="Assessment analytics\n(total and filterable per-project results)", fillcolor="#F3E8FF"];
     analytics_export [label="Export analytics PDF\n(per-candidate grading summaries)"];
-    settings [label="Assessment settings\n(default: 30 MCQ, 5 essay, 5 oral-practical)"];
+    settings [label="Assessment settings\n(default: 30 MCQ, 5 essay, 5 oral-practical)\nand Admin draft or assessment cleanup"];
     admin [label="Projects, accounts, maintenance\nand confidentiality register"];
     backup [label="Create server-local database\nbackup of qc_portal", fillcolor="#FEF3C7"];
     grade [label="Score essay, oral and\npractical responses"];
@@ -66,7 +67,7 @@ digraph QCCandidateInterview {
     draft -> login [label="authorized sign-out pauses MCQ or Essay timer"];
     login -> assessment [label="sign-in resumes suspended timer"];
     assessment -> submit;
-    submit -> results;
+    submit -> results [label="sign back in to view"];
 
     staff -> create;
     staff -> schedule;
@@ -80,7 +81,8 @@ digraph QCCandidateInterview {
     admin -> backup [label="Admin only"];
     admin -> confirm_delete_candidate;
     confirm_delete_candidate -> delete_candidate [label="final confirmation"];
-    admin -> restart_assessment [label="Admin only"];
+    admin -> retest [label="Admin only"];
+    settings -> restart_assessment [label="Admin only"];
     review -> grade;
     review -> assessment_project [label="Admin or assigned Reviewer"];
     review -> export;
@@ -93,7 +95,8 @@ digraph QCCandidateInterview {
     assessment_project -> database [label="per-assessment project attribution"];
     create -> database;
     delete_candidate -> database [label="account, submissions and draft"];
-    restart_assessment -> database [label="delete draft and revoke active session"];
+    retest -> database [label="delete prior submission and draft"];
+    restart_assessment -> database [label="delete or submit draft and revoke session"];
     schedule -> database [label="schedule and temporary credential hash"];
     question_bank -> database;
     schedule -> assessment [label="assigned candidate role"];
