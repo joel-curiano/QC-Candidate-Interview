@@ -187,6 +187,16 @@ def test_scoring_and_isolation(accounts):
     db.grade(accounts['reviewer'], sid, {essay['id']: 11}, 'Meets threshold')
     graded = db.submissions(accounts['alice'])[0]
     assert db.result(graded) == 'PASS (70.0%)'
+    with db.connection() as c:
+        stored = c.execute(
+            '''SELECT has_stored_scores, mcq_score, essay_score, oral_practical_score,
+                      mcq_max, essay_max, oral_practical_max
+               FROM submissions WHERE id=%s''',
+            (sid,),
+        ).fetchone()
+    assert stored['has_stored_scores'] is True
+    assert (stored['mcq_max'], stored['essay_max'], stored['oral_practical_max']) == (60, 20, 20)
+    assert sum(stored[key] for key in ('mcq_score', 'essay_score', 'oral_practical_score')) == pytest.approx(70)
     with pytest.raises(ValueError):
         db.grade(accounts['admin'], sid, {essay['id']: 0}, '')
 
@@ -238,6 +248,7 @@ def test_reviewer_can_see_legacy_unassigned_candidate(accounts):
 def test_candidate_assessments_keep_individual_project_assignments(accounts):
     db.add_project(accounts['admin'], 'Project A')
     db.add_project(accounts['admin'], 'Project B')
+    db.add_project(accounts['admin'], 'Project C')
     db.update_candidate_schedule(
         accounts['admin'], accounts['alice'], date.today(), 'Project A', 'Welding QC',
     )
@@ -273,6 +284,15 @@ def test_candidate_assessments_keep_individual_project_assignments(accounts):
             'SELECT project_assignment FROM users WHERE id=%s', (accounts['alice'],)
         ).fetchone()
     assert candidate['project_assignment'] == 'Project B'
+
+    db.update_staff_projects(accounts['admin'], accounts['reviewer'], ['Project A', 'Project B'])
+    assert db.assessment_project_options(accounts['reviewer']) == ['Project A', 'Project B']
+    db.update_assessment_project(accounts['reviewer'], first_submission, 'Project A')
+    assert next(
+        row for row in db.submissions(accounts['admin']) if row['id'] == first_submission
+    )['project_assignment'] == 'Project A'
+    with pytest.raises(ValueError, match='assigned projects'):
+        db.update_assessment_project(accounts['reviewer'], first_submission, 'Project C')
 
 def test_validation_and_snapshots(accounts):
     qs = db.questions('Welding QC')
@@ -412,6 +432,27 @@ def test_submission_with_timed_out_essay(accounts):
     answers = db.answer_details(accounts['admin'], sid)
     essay_ans = next(a for a in answers if a['question_id'] == essay['id'])
     assert essay_ans['submitted_answer'] == '[No response submitted - time expired]'
+
+
+def test_stored_submission_scores_remain_visible_without_answers(accounts):
+    submission_id, _ = attempt(accounts, 'stored-score-recovery')
+    with db.connection() as c:
+        c.execute('DELETE FROM answers WHERE submission_id=%s', (submission_id,))
+        c.execute(
+            '''UPDATE submissions
+               SET mcq_score=40, essay_score=14.5, oral_practical_score=14,
+                   mcq_max=60, essay_max=20, oral_practical_max=20,
+                   max_possible_points=100, has_stored_scores=TRUE
+               WHERE id=%s''',
+            (submission_id,),
+        )
+
+    submission = next(row for row in db.submissions(accounts['admin']) if row['id'] == submission_id)
+
+    assert db.category_result(submission, 'mcq') == '40.0% of 60%'
+    assert db.category_result(submission, 'essay') == '14.5% of 20%'
+    assert db.category_result(submission, 'oral_practical') == '14.0% of 20%'
+    assert db.result(submission) == 'FAIL (68.5%)'
 
 
 def test_assessment_report_persists_across_review_and_grading(accounts):

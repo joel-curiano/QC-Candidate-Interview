@@ -15,7 +15,6 @@ from shared import (
     require_login,
     sidebar_nav,
     cached_questions,
-    cached_projects,
     cached_submission_review_candidates,
     cached_submission_page,
     cached_submission_status_counts,
@@ -208,7 +207,8 @@ with candidate_heading:
 with status_heading:
     st.metric("Review status", sub["status"])
 
-project_options = ["Unassigned", *[p for p in cached_projects(user["id"]) if p != "Unassigned"]]
+available_projects = db.assessment_project_options(user["id"])
+project_options = ["Unassigned", *[p for p in available_projects if p != "Unassigned"]]
 current_project = str(sub.get("project_assignment") or "").strip() or "Unassigned"
 if current_project not in project_options:
     project_options.append(current_project)

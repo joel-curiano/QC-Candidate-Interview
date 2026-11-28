@@ -51,7 +51,7 @@ STARTER_DISCIPLINES = (
     'Mechanical QC', 'NDT QC', 'Non-Metallic Piping QC', 'Piping QC', 'Welding QC',
     'Pipeline QC', 'PQCS',
 )
-RUNTIME_SCHEMA_VERSION = '14'
+RUNTIME_SCHEMA_VERSION = '15'
 
 DEFAULT_ASSESSMENT_SETTINGS = {
     'mcq': (30, 1),
@@ -215,6 +215,22 @@ def close_pool():
             _POOL = None
 
 
+def _ensure_submission_score_storage(connection):
+    """Persist category scores when historical answer rows are unavailable."""
+    connection.execute(
+        "ALTER TABLE submissions ADD COLUMN IF NOT EXISTS mcq_score DOUBLE PRECISION NOT NULL DEFAULT 0"
+    )
+    connection.execute(
+        "ALTER TABLE submissions ADD COLUMN IF NOT EXISTS essay_score DOUBLE PRECISION NOT NULL DEFAULT 0"
+    )
+    connection.execute(
+        "ALTER TABLE submissions ADD COLUMN IF NOT EXISTS oral_practical_score DOUBLE PRECISION NOT NULL DEFAULT 0"
+    )
+    connection.execute(
+        "ALTER TABLE submissions ADD COLUMN IF NOT EXISTS has_stored_scores BOOLEAN NOT NULL DEFAULT FALSE"
+    )
+
+
 @contextmanager
 def connection():
     from unittest.mock import Mock
@@ -249,6 +265,7 @@ def init_db():
         c.execute(sql.SQL('SELECT pg_advisory_xact_lock({})').format(sql.Literal(DB_ADVISORY_LOCK_ID)))
         c.execute('CREATE TABLE IF NOT EXISTS schema_info (key TEXT PRIMARY KEY, value TEXT)')
         _ensure_employment_verification_schema(c)
+        _ensure_submission_score_storage(c)
         runtime_version = c.execute(
             "SELECT value FROM schema_info WHERE key='runtime_schema_version'"
         ).fetchone()
@@ -369,9 +386,6 @@ def init_db():
             c.execute("ALTER TABLE submissions DROP COLUMN IF EXISTS exam_date")
             c.execute("ALTER TABLE submissions DROP COLUMN IF EXISTS project_location")
             c.execute("ALTER TABLE submissions DROP COLUMN IF EXISTS discipline")
-            c.execute("ALTER TABLE submissions DROP COLUMN IF EXISTS mcq_score")
-            c.execute("ALTER TABLE submissions DROP COLUMN IF EXISTS essay_score")
-            c.execute("ALTER TABLE submissions DROP COLUMN IF EXISTS oral_practical_score")
             c.execute("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS mcq_max DOUBLE PRECISION NOT NULL DEFAULT 0")
             c.execute("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS essay_max DOUBLE PRECISION NOT NULL DEFAULT 0")
             c.execute("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS oral_practical_max DOUBLE PRECISION NOT NULL DEFAULT 0")
@@ -1003,16 +1017,25 @@ def update_assessment_project(actor, submission_id, project_assignment):
             ).fetchone()
             if not project:
                 raise ValueError('Select a valid project assignment.')
-            if (
-                user['role'] == 'Reviewer'
-                and assigned_projects
-                and project_assignment not in assigned_projects
-            ):
+            if user['role'] == 'Reviewer' and project_assignment not in assigned_projects:
                 raise ValueError('You can only assign assessments to your assigned projects.')
         c.execute(
             'UPDATE submissions SET project_assignment=%s WHERE id=%s',
             (project_assignment, submission_id),
         )
+
+
+def assessment_project_options(actor):
+    """Return project choices available when reassigning a reviewed assessment."""
+    with connection() as c:
+        user = require(c, actor, ('Admin', 'Reviewer'))
+        projects = [row['name'] for row in c.execute(
+            'SELECT name FROM projects ORDER BY name'
+        ).fetchall()]
+        if user['role'] == 'Reviewer':
+            assigned_projects = set(user.get('assigned_projects') or [])
+            projects = [project for project in projects if project in assigned_projects]
+        return projects
 
 def remove_candidate_schedule(actor, candidate_id):
     """Remove an upcoming schedule without deleting the Candidate account."""
@@ -1604,12 +1627,12 @@ def submissions(actor):
                    COALESCE(NULLIF(BTRIM(s.project_assignment), ''), NULLIF(BTRIM(u.project_assignment), ''), 'Unassigned') AS project_assignment,
                    u.test_date AS scheduled_test_date,
                    (s.created_at AT TIME ZONE 'Asia/Riyadh')::date AS exam_date,
-                   calculated.mcq_score AS calculated_mcq_score,
-                   calculated.essay_score AS calculated_essay_score,
-                   calculated.oral_practical_score AS calculated_oral_practical_score,
-                   calculated.mcq_max AS calculated_mcq_max,
-                   calculated.essay_max AS calculated_essay_max,
-                   calculated.oral_practical_max AS calculated_oral_practical_max,
+                   CASE WHEN s.has_stored_scores THEN s.mcq_score ELSE calculated.mcq_score END AS calculated_mcq_score,
+                   CASE WHEN s.has_stored_scores THEN s.essay_score ELSE calculated.essay_score END AS calculated_essay_score,
+                   CASE WHEN s.has_stored_scores THEN s.oral_practical_score ELSE calculated.oral_practical_score END AS calculated_oral_practical_score,
+                   CASE WHEN s.has_stored_scores THEN s.mcq_max ELSE calculated.mcq_max END AS calculated_mcq_max,
+                   CASE WHEN s.has_stored_scores THEN s.essay_max ELSE calculated.essay_max END AS calculated_essay_max,
+                   CASE WHEN s.has_stored_scores THEN s.oral_practical_max ELSE calculated.oral_practical_max END AS calculated_oral_practical_max,
                    ca.agreement_version AS conf_agreement_version,
                    ca.acceptance_time AS conf_acceptance_time
             FROM submissions s LEFT JOIN users u ON u.id=s.user_id
@@ -1860,12 +1883,12 @@ def submission_page(actor, status=None, limit=15, offset=0, submission_id=None):
                    COALESCE(NULLIF(BTRIM(s.project_assignment), ''), NULLIF(BTRIM(u.project_assignment), ''), 'Unassigned') AS project_assignment,
                    u.test_date AS scheduled_test_date,
                    (s.created_at AT TIME ZONE 'Asia/Riyadh')::date AS exam_date,
-                   calculated.mcq_score AS calculated_mcq_score,
-                   calculated.essay_score AS calculated_essay_score,
-                   calculated.oral_practical_score AS calculated_oral_practical_score,
-                   calculated.mcq_max AS calculated_mcq_max,
-                   calculated.essay_max AS calculated_essay_max,
-                   calculated.oral_practical_max AS calculated_oral_practical_max,
+                   CASE WHEN s.has_stored_scores THEN s.mcq_score ELSE calculated.mcq_score END AS calculated_mcq_score,
+                   CASE WHEN s.has_stored_scores THEN s.essay_score ELSE calculated.essay_score END AS calculated_essay_score,
+                   CASE WHEN s.has_stored_scores THEN s.oral_practical_score ELSE calculated.oral_practical_score END AS calculated_oral_practical_score,
+                   CASE WHEN s.has_stored_scores THEN s.mcq_max ELSE calculated.mcq_max END AS calculated_mcq_max,
+                   CASE WHEN s.has_stored_scores THEN s.essay_max ELSE calculated.essay_max END AS calculated_essay_max,
+                   CASE WHEN s.has_stored_scores THEN s.oral_practical_max ELSE calculated.oral_practical_max END AS calculated_oral_practical_max,
                    ca.agreement_version AS conf_agreement_version,
                    ca.acceptance_time AS conf_acceptance_time
             FROM submissions s
@@ -1952,6 +1975,49 @@ def assessment_report(actor, submission):
         return reports[phase]
 
 
+def _store_completed_submission_scores(connection, submission_id):
+    """Store final weighted category scores alongside the completed assessment."""
+    totals = connection.execute(
+        '''SELECT
+               COALESCE(SUM(CASE WHEN snapshot::json->>'q_type'='mcq' THEN awarded_score ELSE 0 END), 0) AS mcq_score,
+               COALESCE(SUM(CASE WHEN snapshot::json->>'q_type'='essay' THEN awarded_score ELSE 0 END), 0) AS essay_score,
+               COALESCE(SUM(CASE WHEN snapshot::json->>'q_type'='oral_practical' THEN awarded_score ELSE 0 END), 0) AS oral_practical_score,
+               COALESCE(SUM(CASE WHEN snapshot::json->>'q_type'='mcq' THEN 1 ELSE 0 END), 0) AS mcq_max,
+               COALESCE(SUM(CASE WHEN snapshot::json->>'q_type'='essay' THEN LEAST((snapshot::json->>'max_points')::double precision, 10) ELSE 0 END), 0) AS essay_max,
+               COALESCE(SUM(CASE WHEN snapshot::json->>'q_type'='oral_practical' THEN LEAST((snapshot::json->>'max_points')::double precision, 10) ELSE 0 END), 0) AS oral_practical_max
+           FROM answers
+           WHERE submission_id=%s''',
+        (submission_id,),
+    ).fetchone()
+
+    def weighted_score(score, maximum, weight):
+        return float(score) * weight / float(maximum) if maximum else 0.0
+
+    stored_scores = (
+        weighted_score(totals['mcq_score'], totals['mcq_max'], GRADE_WEIGHTS['mcq']),
+        weighted_score(totals['essay_score'], totals['essay_max'], GRADE_WEIGHTS['essay']),
+        weighted_score(
+            totals['oral_practical_score'],
+            totals['oral_practical_max'],
+            GRADE_WEIGHTS['oral_practical'],
+        ),
+    )
+    connection.execute(
+        '''UPDATE submissions
+           SET mcq_score=%s,
+               essay_score=%s,
+               oral_practical_score=%s,
+               mcq_max=%s,
+               essay_max=%s,
+               oral_practical_max=%s,
+               max_possible_points=100,
+               has_stored_scores=TRUE
+           WHERE id=%s''',
+        (*stored_scores, GRADE_WEIGHTS['mcq'], GRADE_WEIGHTS['essay'],
+         GRADE_WEIGHTS['oral_practical'], submission_id),
+    )
+
+
 def grade(actor, sid, scores, comments, observed_responses=None):
     with connection() as c:
         require(c, actor, ('Reviewer', 'Admin'))
@@ -1972,6 +2038,7 @@ def grade(actor, sid, scores, comments, observed_responses=None):
             if not isinstance(response, str) or len(response) > 20000:
                 raise ValueError('Observed responses must be 20,000 characters or fewer.')
             c.execute("UPDATE answers SET submitted_answer=%s WHERE id=%s AND submission_id=%s", (response.strip(), answer_id, sid))
+        _store_completed_submission_scores(c, sid)
         c.execute("UPDATE submissions SET status='Graded',reviewer_comments=%s,reviewer_id=%s,graded_at=CURRENT_TIMESTAMP WHERE id=%s",
                   (comments.strip(), actor, sid))
 

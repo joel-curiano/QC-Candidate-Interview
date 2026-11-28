@@ -52,7 +52,7 @@ digraph QCCandidateInterview {
     result_email [label="Email candidate results"];
 
     app [label="Streamlit application\napp.py and pages/", fillcolor="#EDE9FE"];
-    database [label="Supabase PostgreSQL\nprivate qc_portal schema", shape=cylinder, fillcolor="#FCE7F3"];
+    database [label="Supabase PostgreSQL\nprivate qc_portal schema\nwith answer and stored-score recovery", shape=cylinder, fillcolor="#FCE7F3"];
     analysis [label="Assessment analysis", fillcolor="#F3E8FF"];
     smtp [label="SMTP email service", shape=component, fillcolor="#FFEDD5"];
 
@@ -82,14 +82,14 @@ digraph QCCandidateInterview {
     confirm_delete_candidate -> delete_candidate [label="final confirmation"];
     admin -> restart_assessment [label="Admin only"];
     review -> grade;
-    review -> assessment_project;
+    review -> assessment_project [label="Admin or assigned Reviewer"];
     review -> export;
     review -> result_email;
 
     app -> database;
     assessment -> database [label="drafts and submissions"];
     submit -> database;
-    grade -> database;
+    grade -> database [label="answer detail and final stored category scores"];
     assessment_project -> database [label="per-assessment project attribution"];
     create -> database;
     delete_candidate -> database [label="account, submissions and draft"];
