@@ -48,3 +48,34 @@ def test_retest_deletes_results_and_draft(postgres_db):
         assert user['invitation_sent_at'] is None
     with pytest.raises(ValueError, match='previous submission'):
         db.issue_candidate_retest(admin, candidate, new_date)
+
+
+def test_admin_can_restart_unfinished_assessment(postgres_db):
+    db.init_db()
+    password = 'test-password-123'
+    db.create_user('admin', 'Admin', password, bootstrap=True)
+    admin = db.authenticate('admin', password)['id']
+    db.create_user(
+        'candidate', 'Candidate', password, actor=admin,
+        email='candidate@example.com', iqama_no='1234567890', test_date=date.today(),
+    )
+    candidate = db.authenticate('candidate', password)['id']
+    db.save_assessment_draft(candidate, {'attempt_token': 'unfinished-attempt'})
+    db.claim_login(candidate, 'unfinished-session')
+
+    with pytest.raises(ValueError):
+        db.restart_candidate_assessment(candidate, candidate)
+
+    candidate_name, had_draft = db.restart_candidate_assessment(admin, candidate)
+
+    assert candidate_name == 'Candidate'
+    assert had_draft is True
+    assert db.assessment_draft(candidate) is None
+    assert not db.login_is_active(candidate, 'unfinished-session')
+    with db.connection() as c:
+        user = c.execute('SELECT test_date FROM users WHERE id=%s', (candidate,)).fetchone()
+    assert user['test_date'] == date.today()
+
+    candidate_name, had_draft = db.restart_candidate_assessment(admin, candidate)
+    assert candidate_name == 'Candidate'
+    assert had_draft is False

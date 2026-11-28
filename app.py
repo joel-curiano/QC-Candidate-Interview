@@ -61,7 +61,10 @@ def _load_tab_icon():
 
     if icon_png_path.exists():
         try:
-            return PILImage.open(icon_png_path)
+            # Do not pass a PIL image into st.set_page_config. Streamlit
+            # serializes it during startup, and a deployment can fail before
+            # rendering the app if Pillow cannot decode that PNG.
+            return ":material/assignment:"
         except Exception:
             pass
 
@@ -295,7 +298,9 @@ def question_options(question: dict) -> list:
 
 
 DIFFICULTY_RATIOS = {"easy": 0.30, "moderate": 0.50, "difficult": 0.20}
-MCQ_DIFFICULTY_RATIOS = {"easy": 0.60, "moderate": 0.30, "difficult": 0.10}
+# The question bank uses Easy, Moderate, and Difficult labels.  Moderate is
+# the middle difficulty requested as "difficult" and Difficult is "hard".
+MCQ_DIFFICULTY_RATIOS = {"easy": 0.60, "moderate": 0.20, "difficult": 0.20}
 DIFFICULTY_TIE_ORDER = {"moderate": 0, "easy": 1, "difficult": 2}
 
 

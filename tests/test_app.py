@@ -36,7 +36,7 @@ def test_candidate_and_reviewer_flow(postgres_db):
     db.update_candidate_schedule(
         admin['id'], candidate_id, date.today(), 'Unassigned', 'Welding QC', 'Inspector',
     )
-    mcq_difficulties = ['easy'] * 12 + ['moderate'] * 6 + ['difficult'] * 2
+    mcq_difficulties = ['easy'] * 18 + ['moderate'] * 6 + ['difficult'] * 6
     for index, difficulty in enumerate(mcq_difficulties):
         db.add_question(
             admin['id'], 'Welding QC', 'mcq', f'Additional choice {index}', ['A', 'B'], 'A', '',
@@ -48,7 +48,7 @@ def test_candidate_and_reviewer_flow(postgres_db):
             admin['id'], 'Welding QC', 'essay', f'Additional essay {index}', [], '', 'Award for evidence.',
             difficulty=difficulty,
         )
-    oral_practical_difficulties = ['easy'] * 2 + ['moderate'] * 3 + ['difficult']
+    oral_practical_difficulties = ['easy'] * 2 + ['moderate'] * 2 + ['difficult']
     for index, difficulty in enumerate(oral_practical_difficulties):
         db.add_question(
             admin['id'], 'Welding QC', 'oral_practical', f'Additional oral-practical {index}', [], '',

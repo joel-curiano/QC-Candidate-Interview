@@ -38,6 +38,7 @@ st.subheader("Candidate Schedules")
 # Consume one-shot messages written before st.rerun() calls.
 saved_schedule = st.session_state.pop("candidate_schedule_saved", None)
 sent_schedule = st.session_state.pop("candidate_schedule_sent", None)
+restarted_assessment = st.session_state.pop("candidate_assessment_restarted", None)
 
 candidates = cached_candidate_accounts(user["id"])
 
@@ -258,6 +259,36 @@ else:
                 except (EmailDeliveryError, OSError, ValueError) as exc:
                     st.error(str(exc))
 
+        if user["role"] == "Admin":
+            st.divider()
+            st.subheader("Restart In-Progress Assessment")
+            st.warning(
+                "This discards the candidate's saved answers and signs them out. "
+                "Their schedule remains unchanged, and their next sign-in starts a new attempt."
+            )
+            restart_confirmation = st.checkbox(
+                f"I understand that {candidate['name']}'s in-progress answers will be permanently discarded.",
+                key=f"confirm_restart_assessment_{candidate['id']}",
+            )
+            if st.button(
+                "Restart Candidate Assessment",
+                type="primary",
+                disabled=not restart_confirmation,
+                key=f"restart_assessment_{candidate['id']}",
+            ):
+                try:
+                    candidate_name, had_draft = db.restart_candidate_assessment(
+                        user["id"], candidate["id"]
+                    )
+                    clear_read_caches()
+                    st.session_state.candidate_assessment_restarted = {
+                        "name": candidate_name,
+                        "had_draft": had_draft,
+                    }
+                    st.rerun()
+                except ValueError as exc:
+                    st.error(str(exc))
+
 if saved_schedule:
     with st.container(border=True):
         st.success(f"Schedule saved for {saved_schedule['candidate_name']}.")
@@ -279,4 +310,9 @@ if sent_schedule:
     st.success(
         f"Schedule and login credentials sent to {sent_schedule['candidate_name']} "
         f"at {sent_schedule['email']}."
+    )
+if restarted_assessment:
+    st.success(
+        f"Assessment restarted for {restarted_assessment['name']}. "
+        "The candidate can sign in again to begin a new attempt."
     )

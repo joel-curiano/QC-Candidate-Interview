@@ -51,7 +51,13 @@ STARTER_DISCIPLINES = (
     'Mechanical QC', 'NDT QC', 'Non-Metallic Piping QC', 'Piping QC', 'Welding QC',
     'Pipeline QC', 'PQCS',
 )
-RUNTIME_SCHEMA_VERSION = '13'
+RUNTIME_SCHEMA_VERSION = '14'
+
+DEFAULT_ASSESSMENT_SETTINGS = {
+    'mcq': (30, 1),
+    'essay': (5, 10),
+    'oral_practical': (5, 10),
+}
 
 
 
@@ -376,7 +382,6 @@ def init_db():
             c.execute("CREATE TABLE IF NOT EXISTS assessment_settings (question_type TEXT PRIMARY KEY, question_count INTEGER NOT NULL CHECK (question_count > 0), max_points DOUBLE PRECISION NOT NULL DEFAULT 1 CHECK (max_points > 0))")
             c.execute("ALTER TABLE assessment_settings ADD COLUMN IF NOT EXISTS max_points DOUBLE PRECISION NOT NULL DEFAULT 1")
             c.execute("UPDATE assessment_settings SET max_points=10 WHERE question_type IN ('essay', 'oral_practical') AND max_points=1")
-            c.cursor().executemany("INSERT INTO assessment_settings(question_type, question_count, max_points) VALUES (%s,%s,%s) ON CONFLICT (question_type) DO NOTHING", [('mcq', 20, 1), ('essay', 5, 10), ('oral_practical', 6, 10)])
             c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS assigned_projects TEXT[] NOT NULL DEFAULT '{}'")
             c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS discipline TEXT NOT NULL DEFAULT ''")
             c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS iqama_no TEXT NOT NULL DEFAULT ''")
@@ -394,6 +399,27 @@ def init_db():
             c.execute("INSERT INTO schema_info (key, value) VALUES ('question_template_v1', 'true') ON CONFLICT (key) DO UPDATE SET value='true'")
 
         _migrate_candidate_roles(c)
+
+        c.cursor().executemany(
+            "INSERT INTO assessment_settings(question_type, question_count, max_points) VALUES (%s,%s,%s) ON CONFLICT (question_type) DO NOTHING",
+            [(kind, count, points) for kind, (count, points) in DEFAULT_ASSESSMENT_SETTINGS.items()],
+        )
+        legacy_default_counts = {
+            row['question_type']: row['question_count']
+            for row in c.execute(
+                "SELECT question_type, question_count FROM assessment_settings "
+                "WHERE question_type IN ('mcq', 'essay', 'oral_practical')"
+            ).fetchall()
+        }
+        if legacy_default_counts == {
+            'mcq': 20,
+            'essay': 5,
+            'oral_practical': 6,
+        }:
+            c.cursor().executemany(
+                "UPDATE assessment_settings SET question_count=%s WHERE question_type=%s",
+                [(count, kind) for kind, (count, _points) in DEFAULT_ASSESSMENT_SETTINGS.items()],
+            )
 
         original_questions = json.loads(Path(__file__).with_name('seed_questions.json').read_text(encoding='utf-8'))
         original_questions = [row[:4] + [row[4], row[5], 1 if row[1] == 'mcq' else row[6]] for row in original_questions]
@@ -1527,8 +1553,8 @@ def assessment_drafts_for_review(actor):
     return [dict(row) for row in rows]
 
 
-def delete_candidate_assessment_draft(actor, candidate_id):
-    """Delete one Candidate's saved draft and revoke its active session."""
+def restart_candidate_assessment(actor, candidate_id):
+    """Discard an unfinished attempt and require the Candidate to sign in again."""
     with connection() as c:
         require(c, actor, ('Admin',))
         candidate = c.execute(
@@ -1541,10 +1567,14 @@ def delete_candidate_assessment_draft(actor, candidate_id):
             'DELETE FROM assessment_drafts WHERE user_id=%s RETURNING user_id',
             (candidate_id,),
         ).fetchone()
-        if not deleted:
-            return None
         c.execute('UPDATE users SET active_login_token=NULL WHERE id=%s', (candidate_id,))
-        return candidate['name']
+        return candidate['name'], bool(deleted)
+
+
+def delete_candidate_assessment_draft(actor, candidate_id):
+    """Backward-compatible alias for restarting an unfinished assessment."""
+    candidate_name, deleted = restart_candidate_assessment(actor, candidate_id)
+    return candidate_name if deleted else None
 
 
 def save_assessment_draft(actor, payload):
