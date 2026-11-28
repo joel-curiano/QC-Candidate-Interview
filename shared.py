@@ -392,6 +392,25 @@ def format_result_datetime(value: str | date | datetime) -> str:
     return saudi_time.strftime("%Y-%m-%d %H:%M")
 
 
+def assessment_valid_until(submission: dict) -> str:
+    """Return the one-year validity end date for a passing assessment."""
+    result = submission.get("result") or db.result(submission)
+    if not str(result).startswith("PASS"):
+        return ""
+    exam_date = submission.get("exam_date")
+    if isinstance(exam_date, datetime):
+        exam_date = exam_date.date()
+    elif not isinstance(exam_date, date):
+        try:
+            exam_date = date.fromisoformat(str(exam_date)[:10])
+        except (TypeError, ValueError):
+            return ""
+    try:
+        return exam_date.replace(year=exam_date.year + 1).isoformat()
+    except ValueError:
+        return date(exam_date.year + 1, 2, 28).isoformat()
+
+
 def result_table(rows: list) -> list:
     return [
         {
@@ -401,6 +420,7 @@ def result_table(rows: list) -> list:
             "Discipline": r["discipline"],
             "Project Assignment": r.get("project_assignment", ""),
             "Exam Date": format_result_datetime(r.get("exam_date", "")),
+            "Valid Until": assessment_valid_until(r),
             "Status": r["status"],
             "Multiple Choice Grade": db.category_result(r, "mcq"),
             "Essay Grade": db.category_result(r, "essay"),

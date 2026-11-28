@@ -4,7 +4,7 @@ from io import BytesIO
 from openpyxl import load_workbook
 
 from result_export import RESULT_HEADERS, excel_bytes
-from shared import format_result_datetime
+from shared import assessment_valid_until, format_result_datetime
 
 
 def test_result_datetime_uses_saudi_arabia_time():
@@ -27,8 +27,14 @@ def test_results_export_contains_extended_log_columns():
     assert [cell.value for cell in sheet[1]] == RESULT_HEADERS
     assert sheet['C2'].value == 'Inspector'
     assert sheet['D2'].value == 'EMP-7'
-    assert sheet['M2'].value == '2026-09-10 12:00'
+    assert sheet['H2'].value == '2027-09-10'
+    assert sheet['N2'].value == '2026-09-10 12:00'
     assert sheet.freeze_panes == 'A2'
     assert sheet.auto_filter.ref == sheet.dimensions
-    assert len(RESULT_HEADERS) == 14
+    assert len(RESULT_HEADERS) == 15
     assert len(sheet.column_dimensions) == 15
+
+
+def test_valid_until_is_only_set_for_passing_assessments():
+    assert assessment_valid_until({"result": "PASS (70.0%)", "exam_date": "2024-02-29"}) == "2025-02-28"
+    assert assessment_valid_until({"result": "FAIL (69.0%)", "exam_date": "2026-09-10"}) == ""

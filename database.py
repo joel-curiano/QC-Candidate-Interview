@@ -6,15 +6,18 @@ import logging
 import math
 import os
 import secrets
+import shutil
+import subprocess
 import threading
 import time
 import psycopg
 from psycopg_pool import ConnectionPool
-from datetime import date
+from datetime import date, datetime, timezone
 from psycopg import sql
 from psycopg.rows import dict_row
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
 from question_types import QUESTION_TYPES, REVIEWER_SCORED_TYPES
 from email_validation import validate_email_address
 from candidate_roles import (
@@ -68,6 +71,89 @@ def database_url():
     if not url:
         raise DatabaseError('Set SUPABASE_DB_URL in Streamlit Secrets or your environment. See README.md for Supabase setup.')
     return url
+
+
+def backup_directory() -> Path:
+    """Return the server-local directory for database backup artifacts."""
+    configured = _get_env_or_secret('BACKUP_DIRECTORY', '')
+    if configured:
+        return Path(configured).expanduser().resolve()
+    return (Path(__file__).resolve().parent / 'backups').resolve()
+
+
+def _pg_dump_connection(url: str) -> tuple[str, str]:
+    """Separate a PostgreSQL URI into a password-free URI and password."""
+    parsed = urlsplit(url)
+    if parsed.scheme not in ('postgresql', 'postgres') or not parsed.hostname:
+        raise DatabaseError('SUPABASE_DB_URL must be a PostgreSQL connection URI to create a backup.')
+    if parsed.username is None or parsed.password is None:
+        raise DatabaseError('SUPABASE_DB_URL must include database credentials to create a backup.')
+
+    hostname = parsed.hostname
+    if ':' in hostname and not hostname.startswith('['):
+        hostname = f'[{hostname}]'
+    port = f':{parsed.port}' if parsed.port else ''
+    username = quote(unquote(parsed.username), safe='')
+    sanitized_url = urlunsplit((
+        parsed.scheme,
+        f'{username}@{hostname}{port}',
+        parsed.path,
+        parsed.query,
+        '',
+    ))
+    return sanitized_url, unquote(parsed.password)
+
+
+def backup_database(actor: int) -> Path:
+    """Create a complete custom-format backup of the private application schema."""
+    with connection() as c:
+        require(c, actor, ('Admin',))
+
+    executable = shutil.which('pg_dump')
+    if not executable:
+        raise DatabaseError(
+            'Database backup requires pg_dump. Install PostgreSQL client tools and add pg_dump to PATH.'
+        )
+
+    target_directory = backup_directory()
+    try:
+        target_directory.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        logger.exception('Could not create database backup directory')
+        raise DatabaseError('The configured backup directory cannot be created or accessed.') from exc
+
+    backup_path = target_directory / (
+        f'qc_portal_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.dump'
+    )
+    connection_uri, password = _pg_dump_connection(database_url())
+    command = [
+        executable,
+        f'--dbname={connection_uri}',
+        f'--schema={DB_SCHEMA}',
+        '--format=custom',
+        f'--file={backup_path}',
+        '--no-owner',
+        '--no-privileges',
+    ]
+    environment = os.environ.copy()
+    environment['PGPASSWORD'] = password
+    try:
+        completed = subprocess.run(
+            command,
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=3600,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        logger.exception('Database backup command could not complete')
+        raise DatabaseError('The database backup did not complete. Check pg_dump and the database connection.') from exc
+
+    if completed.returncode != 0 or not backup_path.is_file() or backup_path.stat().st_size == 0:
+        logger.error('Database backup failed: %s', completed.stderr.strip())
+        raise DatabaseError('The database backup failed. Check the database connection and pg_dump installation.')
+    return backup_path
 
 
 _POOL = None

@@ -20,6 +20,7 @@ from shared import (
     cached_submission_page,
     cached_submission_status_counts,
     clear_read_caches,
+    assessment_valid_until,
     result_table,
     format_result_datetime,
 )
@@ -296,12 +297,16 @@ def _candidate_result_pdf(sub: dict, answers: list = None) -> bytes:
         Paragraph("Candidate Assessment Result", styles["CATTitle"]),
         Spacer(1, 4 * mm),
     ]
+    validity_line = ""
+    if valid_until := assessment_valid_until(sub):
+        validity_line = f"<br/><b>Valid until:</b> {valid_until}"
     story.append(
         Paragraph(
             f"<b>Candidate:</b> {sub.get('candidate_name', '')}<br/>"
             f"<b>Iqama No:</b> {sub.get('iqama_no', '')}<br/>"
             f"<b>Discipline:</b> {sub.get('discipline', '')}<br/>"
-            f"<b>Exam date:</b> {format_result_datetime(sub.get('exam_date', ''))}",
+            f"<b>Exam date:</b> {format_result_datetime(sub.get('exam_date', ''))}"
+            f"{validity_line}",
             styles["CATBody"],
         )
     )

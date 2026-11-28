@@ -45,8 +45,9 @@ digraph QCCandidateInterview {
     analytics_export [label="Export analytics PDF\n(per-candidate grading summaries)"];
     settings [label="Assessment settings"];
     admin [label="Projects, accounts, maintenance\nand confidentiality register"];
+    backup [label="Create server-local database\nbackup of qc_portal", fillcolor="#FEF3C7"];
     grade [label="Score essay, oral and\npractical responses"];
-    export [label="Export CTA Record\nLog Excel"];
+    export [label="Export CTA Record Log Excel\nwith pass validity end date"];
     result_email [label="Email candidate results"];
 
     app [label="Streamlit application\napp.py and pages/", fillcolor="#EDE9FE"];
@@ -75,6 +76,7 @@ digraph QCCandidateInterview {
     staff -> settings;
     analytics -> settings [label="next sidebar item", style=dashed, constraint=false];
     staff -> admin;
+    admin -> backup [label="Admin only"];
     admin -> confirm_delete_candidate;
     confirm_delete_candidate -> delete_candidate [label="final confirmation"];
     review -> grade;
@@ -94,6 +96,7 @@ digraph QCCandidateInterview {
     schedule -> assessment [label="assigned candidate role"];
     settings -> database;
     admin -> database;
+    backup -> database [label="pg_dump private schema and data"];
 
     app -> analysis;
     analysis -> database [label="stored reports"];

@@ -44,3 +44,25 @@ with st.form("maintenance_mode"):
             "Maintenance mode enabled." if enable_maintenance else "Maintenance mode disabled."
         )
         st.rerun()
+
+st.divider()
+st.subheader("Database Backup")
+st.write(
+    "Create a complete backup of the private portal database schema and its data. "
+    "The backup is saved on the server running this app, not downloaded to the browser."
+)
+st.caption(
+    f"Backup folder: `{db.backup_directory()}`. Supabase Storage files are not included."
+)
+with st.form("database_backup"):
+    acknowledge_backup = st.checkbox(
+        "I understand this creates a confidential database backup on this server.",
+    )
+    if st.form_submit_button("Create Database Backup", type="primary", disabled=not acknowledge_backup):
+        try:
+            with st.spinner("Creating database backup..."):
+                backup_path = db.backup_database(user["id"])
+            st.success(f"Database backup created: {backup_path.name}")
+            st.caption(f"Saved to: {backup_path.parent}")
+        except db.DatabaseError as exc:
+            st.error(str(exc))

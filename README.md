@@ -47,6 +47,18 @@ SUPABASE_DB_URL = "postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER_HOS
 
 Alternatively set `SUPABASE_DB_URL` as an environment variable; it takes precedence over Streamlit Secrets. No `.env` file loader is used. Never commit the real connection string. `.streamlit/secrets.toml` is ignored by Git.
 
+### Local database backups
+
+Administrators can create a database backup from **Maintenance**. The app runs `pg_dump` on the machine hosting Streamlit and saves a timestamped custom-format `.dump` file containing the private `qc_portal` schema and its data. Install the PostgreSQL client tools and ensure `pg_dump` is on that machine's `PATH`.
+
+By default, files are saved to the ignored `backups/` folder in the project. To save them elsewhere, set `BACKUP_DIRECTORY` in Streamlit Secrets or as an environment variable, for example:
+
+```toml
+BACKUP_DIRECTORY = "D:/DatabaseBackups/CTA"
+```
+
+The backup is created on the Streamlit host. A Community Cloud or other hosted deployment cannot save it to your PC, and hosted files may be temporary. Supabase Storage objects are not included.
+
 Start the app:
 
 ```powershell
