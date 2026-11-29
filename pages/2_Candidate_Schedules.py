@@ -39,6 +39,7 @@ st.subheader("Candidate Schedules")
 saved_schedule = st.session_state.pop("candidate_schedule_saved", None)
 sent_schedule = st.session_state.pop("candidate_schedule_sent", None)
 restarted_assessment = st.session_state.pop("candidate_assessment_restarted", None)
+deleted_schedule = st.session_state.pop("candidate_schedule_deleted", None)
 
 candidates = cached_candidate_accounts(user["id"])
 
@@ -259,6 +260,46 @@ else:
                 except (EmailDeliveryError, OSError, ValueError) as exc:
                     st.error(str(exc))
 
+        has_schedule = any(
+            candidate.get(field)
+            for field in ("test_date", "scheduled_discipline", "candidate_role", "project_assignment")
+        )
+        is_incomplete = candidate.get("assessment_completion_status", "Incomplete") != "Complete"
+        if has_schedule and is_incomplete:
+            st.divider()
+            st.subheader("Delete Incomplete Schedule")
+            st.warning(
+                "This removes the candidate's scheduled test date, discipline, role, and project "
+                "assignment, and clears any unsubmitted in-progress answers. The candidate account "
+                "itself is kept."
+            )
+            delete_schedule_confirm = st.checkbox(
+                f"I understand that {candidate['name']}'s incomplete schedule will be deleted.",
+                key=f"confirm_delete_schedule_{candidate['id']}",
+            )
+            if st.button(
+                "Delete Incomplete Schedule",
+                type="secondary",
+                disabled=not delete_schedule_confirm,
+                key=f"delete_incomplete_schedule_{candidate['id']}",
+            ):
+                try:
+                    candidate_name = db.remove_candidate_schedule(user["id"], candidate["id"])
+                    for state_key in (
+                        f"schedule_discipline_{candidate['id']}",
+                        f"schedule_candidate_role_{candidate['id']}",
+                        f"candidate_schedule_temporary_password_{candidate['id']}",
+                        f"confirm_delete_schedule_{candidate['id']}",
+                    ):
+                        st.session_state.pop(state_key, None)
+                    if st.session_state.get("candidate_schedule_saved_id") == candidate["id"]:
+                        st.session_state.pop("candidate_schedule_saved_id", None)
+                    clear_read_caches()
+                    st.session_state.candidate_schedule_deleted = candidate_name
+                    st.rerun()
+                except ValueError as exc:
+                    st.error(str(exc))
+
         if user["role"] == "Admin":
             st.divider()
             st.subheader("Restart In-Progress Assessment")
@@ -315,4 +356,9 @@ if restarted_assessment:
     st.success(
         f"Assessment restarted for {restarted_assessment['name']}. "
         "The candidate can sign in again to begin a new attempt."
+    )
+if deleted_schedule:
+    st.success(
+        f"Incomplete schedule deleted for {deleted_schedule}. "
+        "The candidate account remains available for future scheduling."
     )

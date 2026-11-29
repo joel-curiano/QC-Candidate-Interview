@@ -1044,16 +1044,35 @@ def assessment_project_options(actor):
         return projects
 
 def remove_candidate_schedule(actor, candidate_id):
-    """Remove an upcoming schedule without deleting the Candidate account."""
+    """Remove an incomplete schedule and any unsubmitted draft without deleting the account."""
     with connection() as c:
-        require(c, actor, ('Admin',))
+        require(c, actor, ('Admin', 'Reviewer'))
         candidate = c.execute(
-            "UPDATE users SET test_date=NULL, project_assignment='', scheduled_discipline='', candidate_role='', test_suspension_allowed=FALSE, invitation_sent_at=NULL "
-            "WHERE id=%s AND role='Candidate' RETURNING id",
+            "SELECT id, name, test_date, scheduled_discipline, candidate_role, project_assignment "
+            "FROM users WHERE id=%s AND role='Candidate' FOR UPDATE",
             (candidate_id,),
         ).fetchone()
         if not candidate:
             raise ValueError('Candidate account not found.')
+        has_submission = c.execute(
+            'SELECT 1 FROM submissions WHERE user_id=%s LIMIT 1',
+            (candidate_id,),
+        ).fetchone()
+        if has_submission:
+            raise ValueError('Completed schedules cannot be deleted.')
+        if not any(
+            candidate.get(field)
+            for field in ('test_date', 'scheduled_discipline', 'candidate_role', 'project_assignment')
+        ):
+            raise ValueError('This candidate does not have a schedule to delete.')
+        c.execute(
+            "UPDATE users SET test_date=NULL, project_assignment='', scheduled_discipline='', "
+            "candidate_role='', test_suspension_allowed=FALSE, invitation_sent_at=NULL, "
+            "active_login_token=NULL WHERE id=%s AND role='Candidate'",
+            (candidate_id,),
+        )
+        c.execute('DELETE FROM assessment_drafts WHERE user_id=%s', (candidate_id,))
+        return candidate['name']
 
 def questions(discipline=None, include_inactive=False):
     conditions = []

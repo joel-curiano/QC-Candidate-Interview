@@ -39,7 +39,7 @@ digraph QCCandidateInterview {
     delete_candidate [label="Delete candidate account\nand assessment data"];
     restart_assessment [label="Restart or submit an in-progress\ncandidate assessment draft", fillcolor="#FEF3C7"];
     retest [label="Issue candidate retest\n(delete prior submission and draft)"];
-    schedule [label="Schedule assessment date, discipline, role,\ntemporary login credentials and sign-out suspension permission"];
+    schedule [label="Schedule or delete incomplete\nassessment date, discipline, role,\ntemporary login credentials and sign-out suspension permission"];
     question_bank [label="Manage disciplines\nand questions"];
     review [label="Review assessments\n(project and discipline filters)"];
     assessment_project [label="Reassign one assessment\nto a project"];
