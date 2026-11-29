@@ -48,7 +48,7 @@ digraph QCCandidateInterview {
     settings [label="Assessment settings\n(default: 30 MCQ, 5 essay, 5 oral-practical)\nand Admin draft or assessment cleanup"];
     admin [label="Projects, accounts, maintenance\nand confidentiality register"];
     backup [label="Create server-local database\nbackup of qc_portal", fillcolor="#FEF3C7"];
-    grade [label="Score essay, oral and\npractical responses"];
+    grade [label="Score essay, oral and\npractical responses with\nin-progress draft recovery"];
     export [label="Export CTA Record Log Excel\nwith pass validity end date"];
     result_email [label="Email candidate results"];
 
@@ -91,7 +91,7 @@ digraph QCCandidateInterview {
     app -> database;
     assessment -> database [label="drafts and submissions"];
     submit -> database;
-    grade -> database [label="answer detail and final stored category scores"];
+    grade -> database [label="review drafts, answer detail and final stored category scores"];
     assessment_project -> database [label="per-assessment project attribution"];
     create -> database;
     delete_candidate -> database [label="account, submissions and draft"];

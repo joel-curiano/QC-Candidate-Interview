@@ -7,6 +7,7 @@ import streamlit as st
 
 import database as db
 import assessment_analysis
+from assessment_input import essay_input
 from email_service import EmailDeliveryError, candidate_result_filename, send_candidate_result
 from question_types import QUESTION_TYPES, QUESTION_TYPE_SECTION_LABELS, REVIEWER_SCORED_TYPES
 from shared import (
@@ -225,14 +226,15 @@ with project_action_col:
     st.write("")
     st.write("")
     save_project = st.button("Save project", key=f"save_assessment_project_{sub['id']}")
+if st.session_state.pop("assessment_project_saved", False):
+    st.success("Assessment project updated.")
 if save_project:
     try:
         db.update_assessment_project(
             user["id"], sub["id"], selected_project,
         )
         clear_read_caches()
-        st.session_state.assessment_candidate_selection = sub["id"]
-        st.success("Assessment project updated.")
+        st.session_state.assessment_project_saved = True
         st.rerun()
     except ValueError as exc:
         st.error(str(exc))
@@ -443,10 +445,92 @@ except (ImportError, OSError, ValueError) as exc:
     )
 
 # Grading panel.
-questionnaire = st.expander("Questionnaire", expanded=False)
-questionnaire.__enter__()
+review_draft_loaded_key = f"review_draft_loaded_{sid}"
+if sub["status"] != "Graded" and not st.session_state.get(review_draft_loaded_key):
+    saved_review_draft = db.review_draft(user["id"], sid)
+    draft_payload = (saved_review_draft or {}).get("payload") or {}
+    for aid_key, val in (draft_payload.get("scores") or {}).items():
+        score_key = f"review_score_{sid}_{aid_key}"
+        if score_key not in st.session_state and val is not None:
+            st.session_state[score_key] = float(val)
+    for aid_key, val in (draft_payload.get("observed_responses") or {}).items():
+        obs_val_key = f"review_observed_val_{sid}_{aid_key}"
+        if obs_val_key not in st.session_state and isinstance(val, str):
+            st.session_state[obs_val_key] = val
+    if (
+        isinstance(draft_payload.get("comments"), str)
+        and f"review_comments_val_{sid}" not in st.session_state
+    ):
+        st.session_state[f"review_comments_val_{sid}"] = draft_payload["comments"]
+    st.session_state[review_draft_loaded_key] = True
 
-with st.form(f"grading_{sid}"):
+question_type_order = {kind: idx for idx, kind in enumerate(QUESTION_TYPES)}
+grouped_answers = sorted(
+    answers,
+    key=lambda a: (
+        question_type_order.get(
+            (json.loads(a["snapshot"]) if isinstance(a["snapshot"], str) else a["snapshot"]).get("q_type"),
+            len(QUESTION_TYPES),
+        ),
+        a.get("id", 0),
+    ),
+)
+scored_answer_ids = [
+    a["id"]
+    for a in grouped_answers
+    if (json.loads(a["snapshot"]) if isinstance(a["snapshot"], str) else a["snapshot"]).get("q_type")
+    in REVIEWER_SCORED_TYPES
+]
+oral_answer_ids = [
+    a["id"]
+    for a in grouped_answers
+    if (json.loads(a["snapshot"]) if isinstance(a["snapshot"], str) else a["snapshot"]).get("q_type")
+    == "oral_practical"
+]
+
+
+def _persist_review_draft() -> None:
+    if sub["status"] == "Graded":
+        return
+    payload = {
+        "scores": {
+            str(aid): st.session_state[f"review_score_{sid}_{aid}"]
+            for aid in scored_answer_ids
+            if st.session_state.get(f"review_score_{sid}_{aid}") is not None
+        },
+        "observed_responses": {
+            str(aid): st.session_state[f"review_observed_val_{sid}_{aid}"]
+            for aid in oral_answer_ids
+            if isinstance(st.session_state.get(f"review_observed_val_{sid}_{aid}"), str)
+        },
+        "comments": st.session_state.get(
+            f"review_comments_val_{sid}", sub["reviewer_comments"] or ""
+        ),
+    }
+    try:
+        db.save_review_draft(user["id"], sid, payload)
+    except db.DatabaseError:
+        pass
+
+
+def _clear_review_draft_state() -> None:
+    st.session_state.pop(review_draft_loaded_key, None)
+    st.session_state.pop(f"review_comments_val_{sid}", None)
+    st.session_state.pop(f"review_comments_initial_{sid}", None)
+    st.session_state.pop(f"review_comments_sync_{sid}", None)
+    st.session_state.pop(f"pending_review_blanks_{sid}", None)
+    for aid in scored_answer_ids:
+        st.session_state.pop(f"review_score_{sid}_{aid}", None)
+    for aid in oral_answer_ids:
+        st.session_state.pop(f"review_observed_val_{sid}_{aid}", None)
+        st.session_state.pop(f"review_observed_initial_{sid}_{aid}", None)
+
+
+@st.fragment
+def render_grading_panel() -> None:
+    questionnaire = st.expander("Questionnaire", expanded=False)
+    questionnaire.__enter__()
+
     scores = {}
     observed_responses = {}
     question_section = None
@@ -455,18 +539,6 @@ with st.form(f"grading_{sid}"):
     essay_number = 0
     oral_practical_numbers = {}
     scored_question_numbers = {}
-
-    question_type_order = {kind: idx for idx, kind in enumerate(QUESTION_TYPES)}
-    grouped_answers = sorted(
-        answers,
-        key=lambda a: (
-            question_type_order.get(
-                (json.loads(a["snapshot"]) if isinstance(a["snapshot"], str) else a["snapshot"]).get("q_type"),
-                len(QUESTION_TYPES),
-            ),
-            a.get("id", 0),
-        ),
-    )
 
     for a in grouped_answers:
         q = json.loads(a["snapshot"])
@@ -497,10 +569,38 @@ with st.form(f"grading_{sid}"):
                 oral_practical_number += 1
                 oral_practical_numbers[a["id"]] = oral_practical_number
                 scored_question_numbers[a["id"]] = ("Oral-Practical", oral_practical_number)
-                observed_responses[a["id"]] = st.text_area(
-                    "Observed response", value=a["submitted_answer"], height=120,
-                    key=f"observed_response_{a['id']}", disabled=sub["status"] == "Graded",
-                )
+                if sub["status"] == "Graded":
+                    observed_responses[a["id"]] = st.text_area(
+                        "Observed response", value=a["submitted_answer"], height=120,
+                        key=f"observed_response_{a['id']}", disabled=True,
+                    )
+                else:
+                    obs_initial_key = f"review_observed_initial_{sid}_{a['id']}"
+                    obs_val_key = f"review_observed_val_{sid}_{a['id']}"
+                    if obs_initial_key not in st.session_state:
+                        st.session_state[obs_initial_key] = str(
+                            st.session_state.get(obs_val_key, a["submitted_answer"] or "")
+                        )
+                    obs_draft = essay_input(
+                        label="Observed response",
+                        value=st.session_state[obs_initial_key],
+                        default=st.session_state[obs_initial_key],
+                        recovery_key=f"review:{sid}:observed:{a['id']}",
+                        height=120,
+                        placeholder="Record observed response here...",
+                        saved_label="Observed response saved.",
+                        saving_label="Saving observed response...",
+                        key=f"observed_response_{a['id']}",
+                        disabled=False,
+                    )
+                    if isinstance(obs_draft, str):
+                        prev_obs = st.session_state.get(obs_val_key, a["submitted_answer"] or "")
+                        st.session_state[obs_val_key] = obs_draft
+                        if obs_draft != prev_obs:
+                            _persist_review_draft()
+                    observed_responses[a["id"]] = st.session_state.get(
+                        obs_val_key, st.session_state[obs_initial_key]
+                    )
             st.info(f"Scoring guidance: {q['rubric']}")
             score_max = min(q["max_points"], 10)
             scores[a["id"]] = st.number_input(
@@ -513,6 +613,7 @@ with st.form(f"grading_{sid}"):
                 ),
                 step=0.1, format="%.1f", key=f"review_score_{sid}_{a['id']}",
                 disabled=sub["status"] == "Graded",
+                on_change=_persist_review_draft if sub["status"] != "Graded" else None,
             )
         else:
             st.caption(f"Correct answer: {q['correct_answer']} · Awarded: {a['awarded_score']:g}")
@@ -520,81 +621,117 @@ with st.form(f"grading_{sid}"):
     if question_section is not None:
         question_section.__exit__(None, None, None)
 
-    finalize_grade = st.form_submit_button(
-        "Finalize grade", disabled=sub["status"] == "Graded", type="primary"
+    finalize_grade = st.button(
+        "Finalize grade", key=f"finalize_grade_{sid}",
+        disabled=sub["status"] == "Graded", type="primary",
     )
 
-questionnaire.__exit__(None, None, None)
+    questionnaire.__exit__(None, None, None)
 
-# Automated Candidate Analysis
-with st.expander("Automated Candidate Analysis", expanded=(sub["status"] == "Graded")):
-    assessment_analysis.render_assessment_analysis(analysis, allow_feedback_copy=True, for_candidate=False)
+    # Automated Candidate Analysis
+    with st.expander("Automated Candidate Analysis", expanded=(sub["status"] == "Graded")):
+        assessment_analysis.render_assessment_analysis(analysis, allow_feedback_copy=True, for_candidate=False)
 
-if sub["status"] != "Graded":
-    if st.button("Apply Auto-Analysis Summary to Reviewer Feedback", key=f"apply_auto_fb_{sid}"):
-        st.session_state[f"review_comments_{sid}"] = analysis.get("reviewer_feedback_snippet", "")
-        st.rerun()
+    if sub["status"] != "Graded":
+        if st.button("Apply Auto-Analysis Summary to Reviewer Feedback", key=f"apply_auto_fb_{sid}"):
+            snippet = analysis.get("reviewer_feedback_snippet", "")
+            st.session_state[f"review_comments_initial_{sid}"] = snippet
+            st.session_state[f"review_comments_val_{sid}"] = snippet
+            st.session_state[f"review_comments_sync_{sid}"] = (
+                st.session_state.get(f"review_comments_sync_{sid}", 0) + 1
+            )
+            _persist_review_draft()
 
-comments = st.text_area(
-    "Additional Reviewer Feedback",
-    value=st.session_state.get(f"review_comments_{sid}", sub["reviewer_comments"] or ""),
-    key=f"review_comments_{sid}", disabled=sub["status"] == "Graded",
-    help="Add your observations and recommendations. This feedback is saved when you finalize the grade.",
-)
-
-if finalize_grade:
-    unanswered_oral_numbers = [
-        ("Oral-Practical", number, "observed response")
-        for answer_id, number in oral_practical_numbers.items()
-        if not str(observed_responses.get(answer_id, "")).strip()
-    ]
-    ungraded_numbers = [
-        (kind, number, "score")
-        for answer_id, (kind, number) in scored_question_numbers.items()
-        if scores.get(answer_id) is None
-    ]
-    pending_items = unanswered_oral_numbers + ungraded_numbers
-    if pending_items:
-        st.session_state[f"pending_review_blanks_{sid}"] = pending_items
-        st.rerun()
+        comments_initial_key = f"review_comments_initial_{sid}"
+        comments_val_key = f"review_comments_val_{sid}"
+        if comments_initial_key not in st.session_state:
+            st.session_state[comments_initial_key] = str(
+                st.session_state.get(comments_val_key, sub["reviewer_comments"] or "")
+            )
+        comments_draft = essay_input(
+            label="Additional Reviewer Feedback",
+            value=st.session_state[comments_initial_key],
+            default=st.session_state[comments_initial_key],
+            recovery_key=f"review:{sid}:comments",
+            height=120,
+            placeholder="Add your observations and recommendations...",
+            saved_label="Feedback saved.",
+            saving_label="Saving feedback...",
+            sync_token=st.session_state.get(f"review_comments_sync_{sid}", 0),
+            key=f"review_comments_{sid}",
+            disabled=False,
+        )
+        if isinstance(comments_draft, str):
+            prev_comments = st.session_state.get(comments_val_key, sub["reviewer_comments"] or "")
+            st.session_state[comments_val_key] = comments_draft
+            if comments_draft != prev_comments:
+                _persist_review_draft()
+        comments = st.session_state.get(comments_val_key, st.session_state[comments_initial_key])
     else:
-        try:
-            db.grade(user["id"], sid, scores, comments, observed_responses)
-            clear_read_caches()
-            st.session_state.assessment_finalized = {"candidate_name": sub["candidate_name"]}
-            st.session_state.show_finalized_assessment = True
-            st.rerun()
-        except ValueError as exc:
-            st.error(str(exc))
+        comments = st.text_area(
+            "Additional Reviewer Feedback",
+            value=sub["reviewer_comments"] or "",
+            key=f"review_comments_{sid}", disabled=True,
+        )
 
-pending_review_blanks = st.session_state.get(f"pending_review_blanks_{sid}")
-if pending_review_blanks:
-    blank_descriptions = [
-        f"{kind} question {number} ({field} blank)"
-        for kind, number, field in pending_review_blanks
-    ]
-    st.warning(
-        "Incomplete grading: "
-        + "; ".join(blank_descriptions)
-        + ". Return to grading to complete these fields, or finalize with blank scores set to zero."
-    )
-    return_col, proceed_col = st.columns(2)
-    if return_col.button("Return to grading", key=f"return_review_grade_{sid}", type="primary"):
-        st.session_state.pop(f"pending_review_blanks_{sid}", None)
-        st.rerun()
-    if proceed_col.button("Finalize with blank scores set to zero", key=f"proceed_review_grade_{sid}"):
-        st.session_state.pop(f"pending_review_blanks_{sid}", None)
-        for answer_id, score in list(scores.items()):
-            if score is None:
-                scores[answer_id] = 0
-        try:
-            db.grade(user["id"], sid, scores, comments, observed_responses)
-            clear_read_caches()
-            st.session_state.assessment_finalized = {"candidate_name": sub["candidate_name"]}
-            st.session_state.show_finalized_assessment = True
+    if finalize_grade:
+        unanswered_oral_numbers = [
+            ("Oral-Practical", number, "observed response")
+            for answer_id, number in oral_practical_numbers.items()
+            if not str(observed_responses.get(answer_id, "")).strip()
+        ]
+        ungraded_numbers = [
+            (kind, number, "score")
+            for answer_id, (kind, number) in scored_question_numbers.items()
+            if scores.get(answer_id) is None
+        ]
+        pending_items = unanswered_oral_numbers + ungraded_numbers
+        if pending_items:
+            st.session_state[f"pending_review_blanks_{sid}"] = pending_items
+            _persist_review_draft()
+        else:
+            try:
+                db.grade(user["id"], sid, scores, comments, observed_responses)
+                _clear_review_draft_state()
+                clear_read_caches()
+                st.session_state.assessment_finalized = {"candidate_name": sub["candidate_name"]}
+                st.session_state.show_finalized_assessment = True
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+
+    pending_review_blanks = st.session_state.get(f"pending_review_blanks_{sid}")
+    if pending_review_blanks:
+        blank_descriptions = [
+            f"{kind} question {number} ({field} blank)"
+            for kind, number, field in pending_review_blanks
+        ]
+        st.warning(
+            "Incomplete grading: "
+            + "; ".join(blank_descriptions)
+            + ". Return to grading to complete these fields, or finalize with blank scores set to zero."
+        )
+        return_col, proceed_col = st.columns(2)
+        if return_col.button("Return to grading", key=f"return_review_grade_{sid}", type="primary"):
+            st.session_state.pop(f"pending_review_blanks_{sid}", None)
             st.rerun()
-        except ValueError as exc:
-            st.error(str(exc))
+        if proceed_col.button("Finalize with blank scores set to zero", key=f"proceed_review_grade_{sid}"):
+            st.session_state.pop(f"pending_review_blanks_{sid}", None)
+            for answer_id, score in list(scores.items()):
+                if score is None:
+                    scores[answer_id] = 0
+            try:
+                db.grade(user["id"], sid, scores, comments, observed_responses)
+                _clear_review_draft_state()
+                clear_read_caches()
+                st.session_state.assessment_finalized = {"candidate_name": sub["candidate_name"]}
+                st.session_state.show_finalized_assessment = True
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+
+
+render_grading_panel()
 
 if sub["status"] == "Graded":
     st.subheader("CTA Results")

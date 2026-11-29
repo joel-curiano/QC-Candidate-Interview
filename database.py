@@ -51,7 +51,7 @@ STARTER_DISCIPLINES = (
     'Mechanical QC', 'NDT QC', 'Non-Metallic Piping QC', 'Piping QC', 'Welding QC',
     'Pipeline QC', 'PQCS',
 )
-RUNTIME_SCHEMA_VERSION = '15'
+RUNTIME_SCHEMA_VERSION = '16'
 
 DEFAULT_ASSESSMENT_SETTINGS = {
     'mcq': (30, 1),
@@ -275,6 +275,12 @@ def init_db():
         c.execute("INSERT INTO app_settings (key, value) VALUES ('maintenance_mode', 'false') ON CONFLICT (key) DO NOTHING")
         c.execute("""CREATE TABLE IF NOT EXISTS assessment_drafts (
             user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            payload JSONB NOT NULL,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )""")
+        c.execute("""CREATE TABLE IF NOT EXISTS review_drafts (
+            submission_id BIGINT PRIMARY KEY REFERENCES submissions(id) ON DELETE CASCADE,
+            reviewer_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
             payload JSONB NOT NULL,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
         )""")
@@ -1616,6 +1622,47 @@ def delete_assessment_draft(actor):
         c.execute('DELETE FROM assessment_drafts WHERE user_id=%s', (actor,))
 
 
+def review_draft(actor, submission_id):
+    """Return the saved in-progress grading draft for a submission, if any."""
+    with connection() as c:
+        require(c, actor, ('Reviewer', 'Admin'))
+        row = c.execute(
+            'SELECT payload, updated_at FROM review_drafts WHERE submission_id=%s',
+            (submission_id,),
+        ).fetchone()
+        if not row:
+            return None
+        payload = row['payload']
+        data = payload if isinstance(payload, dict) else json.loads(payload)
+        return {'payload': data, 'updated_at': row['updated_at']}
+
+
+def save_review_draft(actor, submission_id, payload):
+    """Persist an in-progress grading draft for an ungraded submission."""
+    with connection() as c:
+        require(c, actor, ('Reviewer', 'Admin'))
+        sub = c.execute('SELECT status FROM submissions WHERE id=%s', (submission_id,)).fetchone()
+        if not sub or sub['status'] == 'Graded':
+            return False
+        c.execute(
+            """INSERT INTO review_drafts(submission_id, reviewer_id, payload, updated_at)
+               VALUES (%s, %s, %s::jsonb, CURRENT_TIMESTAMP)
+               ON CONFLICT (submission_id) DO UPDATE
+               SET reviewer_id=EXCLUDED.reviewer_id,
+                   payload=EXCLUDED.payload,
+                   updated_at=CURRENT_TIMESTAMP""",
+            (submission_id, actor, json.dumps(payload, default=str)),
+        )
+        return True
+
+
+def delete_review_draft(actor, submission_id):
+    """Remove any saved in-progress grading draft for a submission."""
+    with connection() as c:
+        require(c, actor, ('Reviewer', 'Admin'))
+        c.execute('DELETE FROM review_drafts WHERE submission_id=%s', (submission_id,))
+
+
 def submissions(actor):
     with connection() as c:
         user = require(c, actor, ('Candidate', 'Reviewer', 'Admin'))
@@ -2041,6 +2088,7 @@ def grade(actor, sid, scores, comments, observed_responses=None):
         _store_completed_submission_scores(c, sid)
         c.execute("UPDATE submissions SET status='Graded',reviewer_comments=%s,reviewer_id=%s,graded_at=CURRENT_TIMESTAMP WHERE id=%s",
                   (comments.strip(), actor, sid))
+        c.execute('DELETE FROM review_drafts WHERE submission_id=%s', (sid,))
 
 GRADE_WEIGHTS = {'mcq': 60, 'essay': 20, 'oral_practical': 20}
 

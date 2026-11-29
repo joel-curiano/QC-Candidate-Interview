@@ -12,7 +12,8 @@ textarea:focus { outline: 2px solid #b51f2d; }
 <script>
 const field = document.getElementById('answer');
 const status = document.getElementById('status');
-let initialized = false, storageKey, timer, lastSent = '';
+let initialized = false, storageKey, timer, lastSent = '', lastSyncToken = null;
+let savedLabel = 'Answer saved.', savingLabel = 'Saving answer...';
 function post(type, data = {}) {
   window.parent.postMessage({isStreamlitMessage: true, type, ...data}, '*');
 }
@@ -22,11 +23,11 @@ function send() {
     lastSent = field.value;
     post('streamlit:setComponentValue', {value: field.value, dataType: 'json'});
   }
-  status.textContent = 'Answer saved.';
+  status.textContent = savedLabel;
 }
 field.addEventListener('input', () => {
-  try { localStorage.setItem(storageKey, field.value); } catch (error) {}
-  status.textContent = 'Saving answer...';
+  try { if (storageKey) localStorage.setItem(storageKey, field.value); } catch (error) {}
+  status.textContent = savingLabel;
   clearTimeout(timer);
   timer = setTimeout(send, 1000);
 });
@@ -42,18 +43,34 @@ window.addEventListener('message', event => {
   document.getElementById('label').textContent = args.label;
   storageKey = 'cta-essay-draft:' + args.recovery_key;
   const initialValue = args.value || '';
-  field.disabled = args.disabled;
+  const height = Number(args.height) || 220;
+  field.style.height = height + 'px';
+  field.placeholder = args.placeholder || 'Type your answer here...';
+  savedLabel = args.saved_label || 'Answer saved.';
+  savingLabel = args.saving_label || 'Saving answer...';
+  field.disabled = Boolean(args.disabled);
+  const syncToken = args.sync_token ?? null;
   if (!initialized) {
     field.value = initialValue;
-    try {
-      const recovered = localStorage.getItem(storageKey);
-      if (recovered !== null) field.value = recovered;
-    } catch (error) {}
+    if (!field.disabled) {
+      try {
+        const recovered = localStorage.getItem(storageKey);
+        if (recovered !== null) field.value = recovered;
+      } catch (error) {}
+    } else {
+      try { localStorage.removeItem(storageKey); } catch (error) {}
+    }
     initialized = true;
+    lastSyncToken = syncToken;
     lastSent = initialValue;
     send();
+  } else if (syncToken !== lastSyncToken) {
+    lastSyncToken = syncToken;
+    field.value = initialValue;
+    try { localStorage.setItem(storageKey, field.value); } catch (error) {}
+    send();
   }
-  post('streamlit:setFrameHeight', {height: 290});
+  post('streamlit:setFrameHeight', {height: height + 70});
 });
 post('streamlit:componentReady', {apiVersion: 1});
 </script></body></html>

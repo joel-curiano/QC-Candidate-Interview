@@ -3,6 +3,6 @@
         "*.qry": "sql"
     },
     "[sql]": {
-        "editor.defaultFormatter": "ReneSaarsoo.sql-formatter-vsc"
+        "editor.defaultFormatter": "mtxr.sqltools"
     }
 }

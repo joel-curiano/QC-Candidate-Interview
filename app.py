@@ -444,7 +444,11 @@ if "user" not in st.session_state:
     if st.session_state.pop("password_changed", False):
         st.success("Password changed. Sign in with your new password.")
     if st.session_state.pop("assessment_submitted", False):
-        st.success("Assessment submitted successfully. You have been logged out.")
+        st.success(
+            "Your Multiple Choice and Essay answers have been submitted, and your computer-aided test "
+            "is now complete. Please proceed to the interviewer or proctor for your Oral test. "
+            "You have been logged out."
+        )
 
     if st.session_state.get("pending_conf_user"):
         user = st.session_state.pending_conf_user
@@ -1064,9 +1068,7 @@ else:
     essay_index = st.session_state.setdefault("assessment_essay_index", 0)
 
     if essay_index >= len(essay_questions):
-        st.success("All Essay questions are complete. Submit the assessment when ready.")
-        if st.button("Submit assessment", type="primary"):
-            submit_candidate_assessment()
+        submit_candidate_assessment()
     else:
         question = essay_questions[essay_index]
         essay_started_at = st.session_state.setdefault("assessment_essay_started_at", {})
@@ -1126,37 +1128,86 @@ else:
             st.session_state[answer_key] = answer
             save_assessment_answer(user["id"], question["id"])
         st.caption("Your response is saved automatically while you type.")
-        btn_label = (
-            "Time expired: Go to next question"
-            if expired
-            else "Save answer and go to next question"
-        )
-        if st.session_state.get(f"confirm_empty_{question['id']}"):
-            st.warning("There is no answer. Are you sure you want to proceed without answering?")
-            col1, col2 = st.columns(2)
-            if col1.button("Return to question", type="primary"):
-                st.session_state.pop(f"confirm_empty_{question['id']}", None)
-                st.rerun()
-            if col2.button("Continue to next question"):
-                responses[question["id"]] = ""
-                st.session_state.pop(f"confirm_empty_{question['id']}", None)
-                st.session_state.assessment_essay_index = essay_index + 1
-                save_current_assessment_draft(user["id"])
-                st.rerun()
+        is_last_essay = essay_index + 1 >= len(essay_questions)
+        if expired:
+            btn_label = "Time expired: Submit test" if is_last_essay else "Time expired: Go to next question"
+        elif is_last_essay:
+            btn_label = "Save answer and finish test"
+        else:
+            btn_label = "Save answer and go to next question"
+        confirm_key = f"confirm_next_{question['id']}"
+        if st.session_state.get(confirm_key) and not expired:
+            if answer.strip():
+                st.warning(
+                    "Your answer will be locked in as final, and your Multiple Choice and Essay answers "
+                    "will be submitted. You will not be able to go back to this question. Do you want to "
+                    "finish the computer-aided test?"
+                    if is_last_essay
+                    else "Your answer will be locked in as final, and you will not be able to go back "
+                    "to this question. Do you want to continue to the next question?"
+                )
+                col1, col2 = st.columns(2)
+                if col1.button("Stay on this question", key=f"stay_essay_{question['id']}"):
+                    st.session_state.pop(confirm_key, None)
+                    st.rerun()
+                if col2.button(
+                    "Lock in answer and submit" if is_last_essay else "Lock in answer and continue",
+                    type="primary",
+                    key=f"commit_essay_{question['id']}",
+                ):
+                    responses[question["id"]] = answer.strip()
+                    st.session_state.pop(confirm_key, None)
+                    if is_last_essay:
+                        submit_candidate_assessment()
+                    else:
+                        st.session_state.assessment_essay_index = essay_index + 1
+                        save_current_assessment_draft(user["id"])
+                        st.rerun()
+            else:
+                st.warning(
+                    "You have not written an answer yet. If you continue, this question will stay "
+                    "blank, your Multiple Choice and Essay answers will be submitted, and you will not "
+                    "be able to go back. Do you want to finish the computer-aided test?"
+                    if is_last_essay
+                    else "You have not written an answer yet. If you continue, this question will stay "
+                    "blank and you will not be able to go back to it. Do you want to continue?"
+                )
+                col1, col2 = st.columns(2)
+                if col1.button(
+                    "Stay and write answer",
+                    type="primary",
+                    key=f"stay_empty_essay_{question['id']}",
+                ):
+                    st.session_state.pop(confirm_key, None)
+                    st.rerun()
+                if col2.button(
+                    "Submit without an answer" if is_last_essay else "Continue without an answer",
+                    key=f"commit_empty_essay_{question['id']}",
+                ):
+                    responses[question["id"]] = ""
+                    st.session_state.pop(confirm_key, None)
+                    if is_last_essay:
+                        submit_candidate_assessment()
+                    else:
+                        st.session_state.assessment_essay_index = essay_index + 1
+                        save_current_assessment_draft(user["id"])
+                        st.rerun()
         else:
             if st.button(btn_label, type="primary"):
-                if not expired and not answer.strip():
-                    st.session_state[f"confirm_empty_{question['id']}"] = True
+                if not expired:
+                    st.session_state[confirm_key] = True
                     st.rerun()
                 else:
-                    if answer.strip():
-                        responses[question["id"]] = answer.strip()
-                    elif expired:
-                        responses[question["id"]] = "[No response submitted - time expired]"
+                    responses[question["id"]] = (
+                        answer.strip()
+                        if answer.strip()
+                        else "[No response submitted - time expired]"
+                    )
+                    if is_last_essay:
+                        submit_candidate_assessment()
                     else:
-                        responses[question["id"]] = ""
-                    st.session_state.assessment_essay_index = essay_index + 1
-                    save_current_assessment_draft(user["id"])
-                    st.rerun()
+                        st.session_state.assessment_essay_index = essay_index + 1
+                        save_current_assessment_draft(user["id"])
+                        st.rerun()
 
     section.__exit__(None, None, None)
