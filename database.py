@@ -49,7 +49,7 @@ except (ValueError, TypeError):
 STARTER_DISCIPLINES = (
     'Cathodic Protection QC', 'Civil QC', 'Coating QC', 'Telecom QC', 'Electrical QC', 'E&I QC', 'Instrumentation QC',
     'Mechanical QC', 'NDT QC', 'Non-Metallic Piping QC', 'Piping QC', 'Welding QC',
-    'Pipeline QC', 'PQCS',
+    'Pipeline QC', 'PQCS', 'Batch Plant Civil QC',
 )
 RUNTIME_SCHEMA_VERSION = '16'
 

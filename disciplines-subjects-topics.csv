@@ -20,9 +20,6 @@ Cathodic Protection QC,Nonconformance and corrective action,Corrective action ve
 Cathodic Protection QC,Documentation and turnover,CP installation and test records
 Cathodic Protection QC,Documentation and turnover,As built cable route and anode bed drawings
 Cathodic Protection QC,Documentation and turnover,Commissioning dossier and punch closure evidence
-Cathodic Protection QC,Safety and field execution,Excavation and buried utility controls
-Cathodic Protection QC,Safety and field execution,Electrical isolation and energized equipment safety
-Cathodic Protection QC,Safety and field execution,Chemical backfill handling and environmental controls
 Civil QC,Codes and standards,Controlled civil drawings specifications and project document hierarchy
 Civil QC,Codes and standards,Applicable concrete structural and geotechnical standards
 Civil QC,Codes and standards,ITP acceptance criteria and approved deviations
@@ -44,9 +41,6 @@ Civil QC,Nonconformance and corrective action,Reinspection after repair or rewor
 Civil QC,Documentation and turnover,Earthwork concrete and structural inspection records
 Civil QC,Documentation and turnover,Concrete pour cards and test reports
 Civil QC,Documentation and turnover,As built drawings and punch closure evidence
-Civil QC,Safety and field execution,Excavation access and shoring controls
-Civil QC,Safety and field execution,Lifting and formwork stability controls
-Civil QC,Safety and field execution,Concrete placement and work area safety
 Coating QC,Codes and standards,Controlled coating specification and project document hierarchy
 Coating QC,Codes and standards,Applicable surface preparation and coating standards
 Coating QC,Codes and standards,ITP acceptance criteria and approved deviations
@@ -68,9 +62,6 @@ Coating QC,Nonconformance and corrective action,Reinspection of repaired coating
 Coating QC,Documentation and turnover,Surface preparation and coating inspection reports
 Coating QC,Documentation and turnover,Batch traceability and environmental logs
 Coating QC,Documentation and turnover,Coating dossier and punch closure evidence
-Coating QC,Safety and field execution,Ventilation and solvent vapor controls
-Coating QC,Safety and field execution,Abrasive blasting and respiratory protection
-Coating QC,Safety and field execution,Fire prevention and coating waste management
 Telecom QC,Codes and standards,Controlled telecom drawings specifications and project document hierarchy
 Telecom QC,Codes and standards,Applicable communications and cybersecurity requirements
 Telecom QC,Codes and standards,ITP acceptance criteria and approved deviations
@@ -92,9 +83,6 @@ Telecom QC,Nonconformance and corrective action,Retest and acceptance after corr
 Telecom QC,Documentation and turnover,Cable schedules test results and equipment records
 Telecom QC,Documentation and turnover,Network configuration and as built drawings
 Telecom QC,Documentation and turnover,Telecom turnover dossier and punch closure evidence
-Telecom QC,Safety and field execution,Work near energized telecom systems
-Telecom QC,Safety and field execution,Fiber optic handling and laser safety
-Telecom QC,Safety and field execution,Access control and configuration change discipline
 Electrical QC,Codes and standards,Controlled electrical drawings specifications and project document hierarchy
 Electrical QC,Codes and standards,Applicable electrical safety and installation standards
 Electrical QC,Codes and standards,ITP acceptance criteria and approved deviations
@@ -116,9 +104,6 @@ Electrical QC,Nonconformance and corrective action,Corrective action verificatio
 Electrical QC,Documentation and turnover,Cable test reports and termination records
 Electrical QC,Documentation and turnover,Single line diagrams and red line markups
 Electrical QC,Documentation and turnover,Electrical turnover dossier and punch closure evidence
-Electrical QC,Safety and field execution,Lockout tagout and electrical isolation
-Electrical QC,Safety and field execution,Arc flash boundaries and energized work controls
-Electrical QC,Safety and field execution,Safe test lead use and temporary power control
 E&I QC,Codes and standards,Controlled E&I drawings specifications and project document hierarchy
 E&I QC,Codes and standards,Applicable electrical and instrumentation interface requirements
 E&I QC,Codes and standards,ITP acceptance criteria and approved deviations
@@ -140,9 +125,6 @@ E&I QC,Nonconformance and corrective action,Corrective action verification and r
 E&I QC,Documentation and turnover,Loop folders cable test reports and calibration records
 E&I QC,Documentation and turnover,E&I red line drawings and configuration records
 E&I QC,Documentation and turnover,Integrated turnover dossier and punch closure evidence
-E&I QC,Safety and field execution,Electrical isolation and work permit controls
-E&I QC,Safety and field execution,Process interface hazards during loop testing
-E&I QC,Safety and field execution,Live testing controls and communication protocol
 Instrumentation QC,Codes and standards,Controlled instrument drawings specifications and project document hierarchy
 Instrumentation QC,Codes and standards,Applicable instrumentation and control system standards
 Instrumentation QC,Codes and standards,ITP acceptance criteria and approved deviations
@@ -164,9 +146,6 @@ Instrumentation QC,Nonconformance and corrective action,Retest and documented ac
 Instrumentation QC,Documentation and turnover,Calibration certificates and loop folders
 Instrumentation QC,Documentation and turnover,Instrument index data sheets and red lines
 Instrumentation QC,Documentation and turnover,Control system turnover dossier and punch closure evidence
-Instrumentation QC,Safety and field execution,Process isolation and permit controls
-Instrumentation QC,Safety and field execution,Pressure release and impulse line safety
-Instrumentation QC,Safety and field execution,Live loop testing and control room coordination
 Mechanical QC,Codes and standards,Controlled mechanical drawings specifications and project document hierarchy
 Mechanical QC,Codes and standards,Applicable equipment fabrication and installation standards
 Mechanical QC,Codes and standards,ITP acceptance criteria and approved deviations
@@ -188,9 +167,6 @@ Mechanical QC,Nonconformance and corrective action,Corrective action verificatio
 Mechanical QC,Documentation and turnover,Equipment installation and alignment records
 Mechanical QC,Documentation and turnover,Vendor documents and preservation records
 Mechanical QC,Documentation and turnover,Mechanical completion dossier and punch closure evidence
-Mechanical QC,Safety and field execution,Lifting rigging and equipment handling
-Mechanical QC,Safety and field execution,Stored energy and rotating equipment controls
-Mechanical QC,Safety and field execution,Work permit and housekeeping requirements
 NDT QC,Codes and standards,Controlled NDT procedures specifications and project document hierarchy
 NDT QC,Codes and standards,Applicable NDT code acceptance criteria
 NDT QC,Codes and standards,ITP acceptance criteria and approved deviations
@@ -212,9 +188,6 @@ NDT QC,Nonconformance and corrective action,Reexamination after weld repair
 NDT QC,Documentation and turnover,NDT reports images and calibration records
 NDT QC,Documentation and turnover,Weld map and examination status register
 NDT QC,Documentation and turnover,NDT dossier and punch closure evidence
-NDT QC,Safety and field execution,Radiation protection and exclusion controls
-NDT QC,Safety and field execution,Chemical handling for PT and MT materials
-NDT QC,Safety and field execution,Confined space and elevated work examination controls
 Piping QC,Codes and standards,Controlled piping drawings specifications and project document hierarchy
 Piping QC,Codes and standards,Applicable piping code and pressure test requirements
 Piping QC,Codes and standards,ITP acceptance criteria and approved deviations
@@ -236,9 +209,6 @@ Piping QC,Nonconformance and corrective action,Retest and documented acceptance 
 Piping QC,Documentation and turnover,Test packs weld maps and line check records
 Piping QC,Documentation and turnover,Piping isometrics red lines and support records
 Piping QC,Documentation and turnover,Mechanical completion dossier and punch closure evidence
-Piping QC,Safety and field execution,Pressure test exclusion and depressurization controls
-Piping QC,Safety and field execution,Line opening and stored energy precautions
-Piping QC,Safety and field execution,Lifting and handling of piping materials
 Non-Metallic Piping QC,Codes and standards,Applicable SAES and SAMSS requirements including approved revisions and project specifications
 Non-Metallic Piping QC,Codes and standards,Applicability of SAES-L-610 SAES-L-650 and SAEP-407 to the specified system and work scope
 Non-Metallic Piping QC,Codes and standards,Applicable product and construction standards for RTR GRP RTP and thermoplastic piping
@@ -269,9 +239,6 @@ Non-Metallic Piping QC,Nonconformance and corrective action,Approved repair proc
 Non-Metallic Piping QC,Documentation and turnover,Material certificates approved joining procedures and personnel qualification records
 Non-Metallic Piping QC,Documentation and turnover,Field joint logs inspection records pressure test packages isometrics and support inspection records
 Non-Metallic Piping QC,Documentation and turnover,Mechanical completion dossier and punch closure evidence
-Non-Metallic Piping QC,Safety and field execution,Pressure test exclusion zone stored energy and controlled depressurization
-Non-Metallic Piping QC,Safety and field execution,Chemical handling ventilation and fire precautions where adhesive or resin systems are used
-Non-Metallic Piping QC,Safety and field execution,Safe lifting handling cutting and preparation of non-metallic piping materials
 Welding QC,Codes and standards,Applicable Saudi Aramco SAES W series requirements and ASME Section IX interface
 Welding QC,Codes and standards,SAEP 352 welding procedure review package including WPS PQR and Weld Table
 Welding QC,Codes and standards,SAEP 324 welder certification registration and continuity controls
@@ -293,9 +260,6 @@ Welding QC,Nonconformance and corrective action,Weld excavation root or cap repa
 Welding QC,Documentation and turnover,Weld map WPS PQR Weld Table and welder qualification records
 Welding QC,Documentation and turnover,Daily welding production reports welder continuity and repair history
 Welding QC,Documentation and turnover,Welding dossier and weld traceability turnover records
-Welding QC,Safety and field execution,Hot work permit and fire watch controls
-Welding QC,Safety and field execution,Welding fume ventilation and PPE
-Welding QC,Safety and field execution,Gas cylinder handling and electrical safety
 Pipeline QC,Codes and standards,Controlled pipeline drawings specifications and project document hierarchy
 Pipeline QC,Codes and standards,Applicable pipeline construction and integrity standards
 Pipeline QC,Codes and standards,ITP acceptance criteria and approved deviations
@@ -317,9 +281,6 @@ Pipeline QC,Nonconformance and corrective action,Repair verification and require
 Pipeline QC,Documentation and turnover,Pipeline alignment sheets weld logs and test records
 Pipeline QC,Documentation and turnover,As built route and crossing documentation
 Pipeline QC,Documentation and turnover,Pipeline completion dossier and punch closure evidence
-Pipeline QC,Safety and field execution,Trenching lifting and right of way controls
-Pipeline QC,Safety and field execution,Pressure test exclusion and emergency readiness
-Pipeline QC,Safety and field execution,Environmental protection and restoration requirements
 PQCS,Codes and standards,Controlled project quality plan and document hierarchy
 PQCS,Codes and standards,Applicable Aramco requirements and referenced industry standards
 PQCS,Codes and standards,ITP acceptance criteria and approved deviations
@@ -341,9 +302,6 @@ PQCS,Nonconformance and corrective action,Effectiveness verification and closeou
 PQCS,Documentation and turnover,Quality records index and turnover dossier review
 PQCS,Documentation and turnover,As built documentation and data book completeness
 PQCS,Documentation and turnover,Punch list prioritization and closure evidence
-PQCS,Safety and field execution,Quality support for work permit readiness
-PQCS,Safety and field execution,Field safety observation and stop work escalation
-PQCS,Safety and field execution,Site access housekeeping and work area controls
 Batch Plant Civil QC,Codes and standards,Applicable 09-SAMSS-097 SAES-Q-001 and ASTM C94 batch plant requirements
 Batch Plant Civil QC,Codes and standards,Approved concrete mix design catalog exposure class limits and project document hierarchy
 Batch Plant Civil QC,Codes and standards,Batch plant ITP acceptance criteria hold points and approved deviations
@@ -365,6 +323,3 @@ Batch Plant Civil QC,Nonconformance and corrective action,Corrective action veri
 Batch Plant Civil QC,Documentation and turnover,Computerized batch weight printouts and delivery ticket traceability
 Batch Plant Civil QC,Documentation and turnover,Daily raw material moisture logs ice substitution records and chiller temperature logs
 Batch Plant Civil QC,Documentation and turnover,Batch plant quality dossier strength statistical logs and audit closure evidence
-Batch Plant Civil QC,Safety and field execution,Silo pressurization overfill protection and dust collector safety controls
-Batch Plant Civil QC,Safety and field execution,Confined space entry and lockout tagout for mixer drum cleaning and blade maintenance
-Batch Plant Civil QC,Safety and field execution,Chemical admixture handling liquid nitrogen or ice plant safety and washout environmental controls
