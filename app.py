@@ -298,9 +298,7 @@ def question_options(question: dict) -> list:
 
 
 DIFFICULTY_RATIOS = {"easy": 0.30, "moderate": 0.50, "difficult": 0.20}
-# The question bank uses Easy, Moderate, and Difficult labels.  Moderate is
-# the middle difficulty requested as "difficult" and Difficult is "hard".
-MCQ_DIFFICULTY_RATIOS = {"easy": 0.60, "moderate": 0.20, "difficult": 0.20}
+MCQ_DIFFICULTY_RATIOS = {"easy": 0.50, "moderate": 0.30, "difficult": 0.20}
 DIFFICULTY_TIE_ORDER = {"moderate": 0, "easy": 1, "difficult": 2}
 
 

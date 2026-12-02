@@ -29,7 +29,7 @@ digraph QCCandidateInterview {
     staff [label="Reviewer or Admin", fillcolor="#FEF3C7"];
 
     choose [label="Load scheduled\ndiscipline and role"];
-    assessment [label="Randomized MCQ pages of five\n(60% easy, 20% moderate, 20% difficult),\nessay, oral and practical assessment"];
+    assessment [label="Randomized MCQ pages of five\n(50% easy, 30% moderate, 20% difficult),\nessay, oral and practical assessment"];
     draft [label="Persist draft and timer state,\nincluding authorized suspended timers\nand a 10-second resume buffer"];
     submit [label="Submit assessment"];
     results [label="View results and\nfeedback"];
