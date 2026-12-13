@@ -188,27 +188,15 @@ NDT QC,Nonconformance and corrective action,Reexamination after weld repair
 NDT QC,Documentation and turnover,NDT reports images and calibration records
 NDT QC,Documentation and turnover,Weld map and examination status register
 NDT QC,Documentation and turnover,NDT dossier and punch closure evidence
-Piping QC,Codes and standards,Controlled piping drawings specifications and project document hierarchy
-Piping QC,Codes and standards,Applicable piping code and pressure test requirements
-Piping QC,Codes and standards,ITP acceptance criteria and approved deviations
-Piping QC,Inspection planning,Piping fabrication erection and test inspection plan
-Piping QC,Inspection planning,Hold and witness points for fit up and hydrotest
-Piping QC,Inspection planning,Calibrated gauges torque tools and test equipment
-Piping QC,Materials and traceability,Pipe fittings flanges and valve certificate verification
-Piping QC,Materials and traceability,Material heat number and spool traceability
-Piping QC,Materials and traceability,Gasket bolt and valve preservation control
-Piping QC,Installation and workmanship,Fit up alignment and flange face protection
-Piping QC,Installation and workmanship,Pipe support location orientation and clearance
-Piping QC,Installation and workmanship,Valve installation flow direction and accessibility
-Piping QC,Testing and verification,Hydrostatic test package and boundary verification
-Piping QC,Testing and verification,Line cleanliness flushing and blowing acceptance
-Piping QC,Testing and verification,Pneumatic leak test and reinstatement checks
-Piping QC,Nonconformance and corrective action,Flange leak and assembly defect disposition
-Piping QC,Nonconformance and corrective action,Material mismatch and traceability break investigation
-Piping QC,Nonconformance and corrective action,Retest and documented acceptance after repair
-Piping QC,Documentation and turnover,Test packs weld maps and line check records
-Piping QC,Documentation and turnover,Piping isometrics red lines and support records
-Piping QC,Documentation and turnover,Mechanical completion dossier and punch closure evidence
+Piping QC,Materials and traceability,MRI Flange Fitting/Elbow Pipe
+Piping QC,Materials and traceability,Preservation of projet material
+Piping QC,Installation and workmanship,Flange joint tightening
+Piping QC,Installation and workmanship,Reinstatement
+Piping QC,Installation and workmanship,Valve installation
+Piping QC,Testing and verification,Hydrotesting of Valve
+Piping QC,Testing and verification,Hyrotesting of Fabricated Spool
+Piping QC,Testing and verification,Lay-up (Wet/Dry)
+Piping QC,Nonconformance and corrective action,Mechanical punchlisting
 Non-Metallic Piping QC,Codes and standards,Applicable SAES and SAMSS requirements including approved revisions and project specifications
 Non-Metallic Piping QC,Codes and standards,Applicability of SAES-L-610 SAES-L-650 and SAEP-407 to the specified system and work scope
 Non-Metallic Piping QC,Codes and standards,Applicable product and construction standards for RTR GRP RTP and thermoplastic piping
@@ -260,6 +248,29 @@ Welding QC,Nonconformance and corrective action,Weld excavation root or cap repa
 Welding QC,Documentation and turnover,Weld map WPS PQR Weld Table and welder qualification records
 Welding QC,Documentation and turnover,Daily welding production reports welder continuity and repair history
 Welding QC,Documentation and turnover,Welding dossier and weld traceability turnover records
+Welding (Pipeline) QC,Codes and standards,API 1104 qualification and acceptance criteria for pipeline girth welds
+Welding (Pipeline) QC,Codes and standards,Approved project welding specifications and stricter client requirements
+Welding (Pipeline) QC,Codes and standards,WPS PQR and welder qualification essential variables and qualified ranges
+Welding (Pipeline) QC,Inspection planning,Daily mechanized welding readiness including equipment consumables and data logger checks
+Welding (Pipeline) QC,Inspection planning,First weld trial joint and production monitoring plan
+Welding (Pipeline) QC,Inspection planning,Adverse weather controls welding shelter and shielding gas protection
+Welding (Pipeline) QC,Materials and traceability,Line pipe material grade heat number and joint traceability
+Welding (Pipeline) QC,Materials and traceability,Filler wire shielding gas purity mixture flow and consumable condition verification
+Welding (Pipeline) QC,Materials and traceability,Weld joint station welder and WPS traceability
+Welding (Pipeline) QC,Installation and workmanship,Pipeline fit-up bevel root face root gap hi-lo ovality and internal clamp alignment
+Welding (Pipeline) QC,Installation and workmanship,Preheat interpass temperature and moisture control
+Welding (Pipeline) QC,Installation and workmanship,Mechanized welding voltage amperage travel speed wire feed torch angle and stick-out control
+Welding (Pipeline) QC,Installation and workmanship,Heat input control and welding data logger parameter compliance
+Welding (Pipeline) QC,Installation and workmanship,Root hot pass fill cap and start-stop workmanship quality
+Welding (Pipeline) QC,Testing and verification,Visual inspection of root penetration cap profile reinforcement undercut overlap and surface defects
+Welding (Pipeline) QC,Testing and verification,RT AUT and API 1104 acceptance evaluation of production welds
+Welding (Pipeline) QC,Testing and verification,Mechanized weld defect trends repair rate and welder performance monitoring
+Welding (Pipeline) QC,Nonconformance and corrective action,Out-of-range welding parameters and systematic defect production stoppage
+Welding (Pipeline) QC,Nonconformance and corrective action,Approved weld excavation repair welding and reinspection controls
+Welding (Pipeline) QC,Nonconformance and corrective action,Welder retraining requalification and corrective action verification
+Welding (Pipeline) QC,Documentation and turnover,Daily welding logs welding parameter records and data logger traceability
+Welding (Pipeline) QC,Documentation and turnover,Weld map alignment sheet NDT reports and repair status records
+Welding (Pipeline) QC,Documentation and turnover,WPS PQR welder qualification and pipeline welding turnover dossier
 Pipeline QC,Codes and standards,Controlled pipeline drawings specifications and project document hierarchy
 Pipeline QC,Codes and standards,Applicable pipeline construction and integrity standards
 Pipeline QC,Codes and standards,ITP acceptance criteria and approved deviations

@@ -85,6 +85,25 @@ def test_completed_schedule_cannot_be_deleted_from_ui(monkeypatch):
     assert not any(b.label == "Delete Incomplete Schedule" for b in app.button)
 
 
+def test_e_and_i_schedule_renders_the_date_control(monkeypatch):
+    """E&I QC uses the standard schedule form, including its test-date control."""
+    candidate = _candidate(status="Incomplete", test_date=None)
+    candidate["scheduled_discipline"] = "E&I QC"
+    candidate["discipline"] = "E&I QC"
+    candidate["candidate_role"] = "Inspector"
+    _setup_schedule_page(monkeypatch, candidate)
+    monkeypatch.setattr(shared, "cached_disciplines", lambda: ["E&I QC"])
+
+    app = AppTest.from_file(
+        str(Path(__file__).parents[1] / "pages" / "2_Candidate_Schedules.py"),
+        default_timeout=15,
+    ).run()
+
+    assert not app.exception
+    assert len(app.date_input) == 1
+    assert app.date_input[0].label == "Test date schedule *"
+
+
 def test_remove_candidate_schedule_rejects_completed_or_unscheduled(monkeypatch):
     class FakeCursor:
         def __init__(self, row, has_sub):

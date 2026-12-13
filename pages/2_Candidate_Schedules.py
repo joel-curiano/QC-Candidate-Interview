@@ -171,6 +171,14 @@ else:
             save_col, send_col = st.columns(2)
             with save_col:
                 save_schedule = st.form_submit_button("Save Schedule", type="primary")
+                saved_password = st.session_state.get(
+                    f"candidate_schedule_temporary_password_{candidate['id']}"
+                )
+                if st.session_state.get("candidate_schedule_saved_id") == candidate["id"] and saved_password:
+                    st.caption("Username")
+                    st.code(candidate["username"], language=None)
+                    st.caption("Temporary password")
+                    st.code(saved_password, language=None)
 
             # Send button is only enabled once the schedule has been saved.
             saved_for_candidate = (
@@ -339,14 +347,7 @@ if saved_schedule:
         )
         if saved_schedule["test_suspension_allowed"]:
             st.caption("Candidate sign-out will pause the active MCQ or Essay timer.")
-        username_column, password_column = st.columns(2)
-        with username_column:
-            st.caption('Username')
-            st.code(saved_schedule['username'], language=None)
-        with password_column:
-            st.caption('Temporary password')
-            st.code(saved_schedule['temporary_password'], language=None)
-        st.caption('Use Send Schedule to email these credentials to the candidate.')
+        st.caption('The username and temporary password are shown beneath Save Schedule.')
 if sent_schedule:
     st.success(
         f"Schedule and login credentials sent to {sent_schedule['candidate_name']} "
