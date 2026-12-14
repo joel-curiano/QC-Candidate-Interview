@@ -326,7 +326,7 @@ def init_db():
             difficulty TEXT NOT NULL DEFAULT 'moderate' CHECK (difficulty IN ('easy', 'moderate', 'difficult')),
             topic_group TEXT NOT NULL DEFAULT 'General',
             delivery_stage TEXT NOT NULL DEFAULT 'standard' CHECK (delivery_stage IN ('standard', 'oral_opening')),
-            candidate_role TEXT NOT NULL DEFAULT 'Inspector' CHECK (candidate_role IN ('', 'All', 'Coordinator', 'Inspector', 'Supervisor')),
+            candidate_role TEXT NOT NULL DEFAULT 'Inspector' CHECK (candidate_role IN ('', 'All', 'Coordinator', 'Inspector', 'Specialist', 'Supervisor')),
             archived_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
             CHECK (delivery_stage = 'standard' OR (q_type = 'oral_practical' AND is_scored = FALSE))
         )""")
@@ -541,7 +541,7 @@ def _migrate_discipline_names(connection):
 
 
 def _migrate_candidate_roles(connection):
-    """Replace Technician and invalid cross-discipline roles in stored records."""
+    """Normalize legacy and discipline-incompatible candidate roles."""
     constraints = connection.execute(
         """
         SELECT tc.table_name, tc.constraint_name
@@ -569,6 +569,7 @@ def _migrate_candidate_roles(connection):
         UPDATE users
         SET candidate_role = CASE
             WHEN scheduled_discipline = 'NDT QC' THEN 'Coordinator'
+            WHEN scheduled_discipline = 'PQCS' THEN 'Specialist'
             WHEN scheduled_discipline <> '' THEN 'Inspector'
             ELSE ''
         END
@@ -581,6 +582,10 @@ def _migrate_candidate_roles(connection):
                   AND candidate_role = 'Inspector'
               )
               OR (
+                  scheduled_discipline = 'PQCS'
+                  AND candidate_role <> 'Specialist'
+              )
+              OR (
                   COALESCE(scheduled_discipline, '') = ''
                   AND candidate_role <> ''
               )
@@ -591,6 +596,7 @@ def _migrate_candidate_roles(connection):
               OR (
                   scheduled_discipline <> ''
                   AND scheduled_discipline <> 'NDT QC'
+                  AND scheduled_discipline <> 'PQCS'
                   AND candidate_role = 'Coordinator'
               )
           )
@@ -601,11 +607,13 @@ def _migrate_candidate_roles(connection):
         UPDATE questions
         SET candidate_role = CASE
             WHEN discipline = 'NDT QC' THEN 'Coordinator'
+            WHEN discipline = 'PQCS' THEN 'Specialist'
             ELSE 'Inspector'
         END
         WHERE candidate_role IN ('Technician', 'All', '')
            OR (discipline = 'NDT QC' AND candidate_role = 'Inspector')
-           OR (discipline <> 'NDT QC' AND candidate_role = 'Coordinator')
+           OR (discipline = 'PQCS' AND candidate_role <> 'Specialist')
+           OR (discipline <> 'NDT QC' AND discipline <> 'PQCS' AND candidate_role IN ('Coordinator', 'Specialist'))
         """
     )
     connection.execute(
@@ -613,11 +621,13 @@ def _migrate_candidate_roles(connection):
         UPDATE archived_questions
         SET candidate_role = CASE
             WHEN discipline = 'NDT QC' THEN 'Coordinator'
+            WHEN discipline = 'PQCS' THEN 'Specialist'
             ELSE 'Inspector'
         END
         WHERE candidate_role IN ('Technician', 'All', '')
            OR (discipline = 'NDT QC' AND candidate_role = 'Inspector')
-           OR (discipline <> 'NDT QC' AND candidate_role = 'Coordinator')
+           OR (discipline = 'PQCS' AND candidate_role <> 'Specialist')
+           OR (discipline <> 'NDT QC' AND discipline <> 'PQCS' AND candidate_role IN ('Coordinator', 'Specialist'))
         """
     )
     connection.execute(
@@ -626,9 +636,11 @@ def _migrate_candidate_roles(connection):
         CHECK (
             candidate_role = ''
             OR (scheduled_discipline = 'NDT QC' AND candidate_role IN ('Coordinator', 'Supervisor'))
+            OR (scheduled_discipline = 'PQCS' AND candidate_role = 'Specialist')
             OR (
                 scheduled_discipline <> ''
                 AND scheduled_discipline <> 'NDT QC'
+                AND scheduled_discipline <> 'PQCS'
                 AND candidate_role IN ('Inspector', 'Supervisor')
             )
         )
@@ -639,15 +651,17 @@ def _migrate_candidate_roles(connection):
             sql.SQL(
                 """
                 ALTER TABLE {} ADD CONSTRAINT {} CHECK (
-                    candidate_role IN ('', 'All', 'Coordinator', 'Inspector', 'Supervisor')
+                    candidate_role IN ('', 'All', 'Coordinator', 'Inspector', 'Specialist', 'Supervisor')
                     AND (
                         candidate_role IN ('', 'All')
                         OR (
                             discipline = 'NDT QC'
                             AND candidate_role IN ('Coordinator', 'Supervisor')
                         )
+                        OR (discipline = 'PQCS' AND candidate_role = 'Specialist')
                         OR (
                             discipline <> 'NDT QC'
+                            AND discipline <> 'PQCS'
                             AND candidate_role IN ('Inspector', 'Supervisor')
                         )
                     )
@@ -1168,7 +1182,7 @@ def question_count(discipline=None, question_type=None, candidate_role=None):
     """Return the active question count for the selected filters."""
     if question_type is not None and question_type not in QUESTION_TYPES:
         raise ValueError('Invalid question type.')
-    if candidate_role is not None and candidate_role not in ('Coordinator', 'Inspector', 'Supervisor'):
+    if candidate_role is not None and candidate_role not in ('Coordinator', 'Inspector', 'Specialist', 'Supervisor'):
         raise ValueError('Invalid candidate role.')
     if discipline is not None and candidate_role and not is_valid_candidate_role(discipline, candidate_role):
         raise ValueError('Candidate role is not available for the selected discipline.')
@@ -1183,8 +1197,10 @@ def question_count(discipline=None, question_type=None, candidate_role=None):
     if candidate_role:
         if candidate_role == 'Coordinator':
             conditions.append("(candidate_role = %s OR (candidate_role IN ('All', '') AND discipline = 'NDT QC'))")
+        elif candidate_role == 'Specialist':
+            conditions.append("(candidate_role = %s OR (candidate_role IN ('All', '') AND discipline = 'PQCS'))")
         elif candidate_role == 'Inspector':
-            conditions.append("(candidate_role = %s OR (candidate_role IN ('All', '') AND discipline <> 'NDT QC'))")
+            conditions.append("(candidate_role = %s OR (candidate_role IN ('All', '') AND discipline <> 'NDT QC' AND discipline <> 'PQCS'))")
         else:
             conditions.append('candidate_role = %s')
         params.append(candidate_role)
@@ -1199,7 +1215,7 @@ def question_page(discipline=None, question_type=None, limit=20, offset=0, candi
     """Return one filtered page of active questions and its total row count."""
     if question_type is not None and question_type not in QUESTION_TYPES:
         raise ValueError('Invalid question type.')
-    if candidate_role is not None and candidate_role not in ('Coordinator', 'Inspector', 'Supervisor'):
+    if candidate_role is not None and candidate_role not in ('Coordinator', 'Inspector', 'Specialist', 'Supervisor'):
         raise ValueError('Invalid candidate role.')
     if discipline is not None and candidate_role and not is_valid_candidate_role(discipline, candidate_role):
         raise ValueError('Candidate role is not available for the selected discipline.')
@@ -1216,8 +1232,10 @@ def question_page(discipline=None, question_type=None, limit=20, offset=0, candi
     if candidate_role:
         if candidate_role == 'Coordinator':
             conditions.append("(q.candidate_role = %s OR (q.candidate_role IN ('All', '') AND q.discipline = 'NDT QC'))")
+        elif candidate_role == 'Specialist':
+            conditions.append("(q.candidate_role = %s OR (q.candidate_role IN ('All', '') AND q.discipline = 'PQCS'))")
         elif candidate_role == 'Inspector':
-            conditions.append("(q.candidate_role = %s OR (q.candidate_role IN ('All', '') AND q.discipline <> 'NDT QC'))")
+            conditions.append("(q.candidate_role = %s OR (q.candidate_role IN ('All', '') AND q.discipline <> 'NDT QC' AND q.discipline <> 'PQCS'))")
         else:
             conditions.append('q.candidate_role = %s')
         params.append(candidate_role)
@@ -1394,15 +1412,18 @@ def wipe_questions(actor, discipline=None, candidate_role=None, progress_callbac
             joined_conditions.append('q.discipline = %s')
             params.append(discipline)
         if candidate_role and candidate_role != 'All Roles':
-            if candidate_role not in ('Coordinator', 'Inspector', 'Supervisor'):
+            if candidate_role not in ('Coordinator', 'Inspector', 'Specialist', 'Supervisor'):
                 raise ValueError('Invalid candidate role.')
-            if candidate_role in ('Coordinator', 'Inspector'):
+            if candidate_role in ('Coordinator', 'Inspector', 'Specialist'):
                 if candidate_role == 'Coordinator':
                     conditions.append("(candidate_role = 'Coordinator' OR (candidate_role IN ('All', '') AND discipline = 'NDT QC'))")
                     joined_conditions.append("(q.candidate_role = 'Coordinator' OR (q.candidate_role IN ('All', '') AND q.discipline = 'NDT QC'))")
+                elif candidate_role == 'Specialist':
+                    conditions.append("(candidate_role = 'Specialist' OR (candidate_role IN ('All', '') AND discipline = 'PQCS'))")
+                    joined_conditions.append("(q.candidate_role = 'Specialist' OR (q.candidate_role IN ('All', '') AND q.discipline = 'PQCS'))")
                 else:
-                    conditions.append("(candidate_role = 'Inspector' OR (candidate_role IN ('All', '') AND discipline <> 'NDT QC'))")
-                    joined_conditions.append("(q.candidate_role = 'Inspector' OR (q.candidate_role IN ('All', '') AND q.discipline <> 'NDT QC'))")
+                    conditions.append("(candidate_role = 'Inspector' OR (candidate_role IN ('All', '') AND discipline <> 'NDT QC' AND discipline <> 'PQCS'))")
+                    joined_conditions.append("(q.candidate_role = 'Inspector' OR (q.candidate_role IN ('All', '') AND q.discipline <> 'NDT QC' AND q.discipline <> 'PQCS'))")
             else:
                 conditions.append('candidate_role = %s')
                 joined_conditions.append('q.candidate_role = %s')

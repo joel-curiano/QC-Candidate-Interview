@@ -1,11 +1,15 @@
 """Candidate role options and legacy-role normalization by discipline."""
 
 NDT_DISCIPLINE = "NDT QC"
+PQCS_DISCIPLINE = "PQCS"
+ALL_CANDIDATE_ROLES = ("Coordinator", "Inspector", "Specialist", "Supervisor")
 
 
 def candidate_roles_for_discipline(discipline):
     if discipline == NDT_DISCIPLINE:
         return ("Coordinator", "Supervisor")
+    if discipline == PQCS_DISCIPLINE:
+        return ("Specialist",)
     return ("Inspector", "Supervisor")
 
 

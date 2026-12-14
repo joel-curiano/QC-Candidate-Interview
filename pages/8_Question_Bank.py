@@ -4,7 +4,7 @@ import json
 import streamlit as st
 
 import database as db
-from candidate_roles import candidate_roles_for_discipline, default_candidate_role
+from candidate_roles import ALL_CANDIDATE_ROLES, candidate_roles_for_discipline, default_candidate_role
 from question_import import QuestionImportError, export_questions_bytes, parse_questions, template_bytes
 from shared import (
     inject_global_styles,
@@ -256,7 +256,7 @@ with filter_col1:
     )
 
 available_candidate_roles = (
-    ("Coordinator", "Inspector", "Supervisor")
+    ALL_CANDIDATE_ROLES
     if filter_discipline == "All"
     else candidate_roles_for_discipline(filter_discipline)
 )
@@ -388,7 +388,7 @@ if user["role"] == "Admin":
             
             wipe_discipline = st.selectbox("Select Discipline to Delete", ['All Disciplines'] + db.disciplines(), key="wipe_discipline_select")
             wipe_role_options = (
-                ['All Roles', 'Coordinator', 'Inspector', 'Supervisor']
+                ['All Roles', *ALL_CANDIDATE_ROLES]
                 if wipe_discipline == 'All Disciplines'
                 else ['All Roles', *candidate_roles_for_discipline(wipe_discipline)]
             )

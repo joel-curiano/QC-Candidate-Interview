@@ -34,7 +34,7 @@ import assessment_analysis
 from assessment_input import essay_input
 from question_types import QUESTION_TYPES, REVIEWER_SCORED_TYPES
 from email_service import EmailDeliveryError, send_reviewer_credentials
-from candidate_roles import is_valid_candidate_role
+from candidate_roles import default_candidate_role, is_valid_candidate_role
 from shared import (
     cached_disciplines,
     cached_has_users,
@@ -357,7 +357,7 @@ def select_by_difficulty(pool, question_count, kind, rng):
 def select_assessment_questions(bank, settings, rng, candidate_role='Inspector'):
     """Select questions with the required difficulty mix and MCQ subject-topic alignment."""
     role = 'Inspector' if not candidate_role or candidate_role in ('All', '') else candidate_role
-    pools = {kind: [q for q in bank if q["q_type"] == kind and (q.get('candidate_role') or 'Inspector') == role] for kind in QUESTION_TYPES}
+    pools = {kind: [q for q in bank if q["q_type"] == kind and (q.get('candidate_role') or default_candidate_role(q["discipline"])) == role] for kind in QUESTION_TYPES}
     selected = {"mcq": select_by_difficulty(pools["mcq"], settings["mcq"], "mcq", rng)}
     selected_subject_topics = {
         (q.get("subject", "General"), q.get("topic_group", "General"))

@@ -104,6 +104,24 @@ def test_e_and_i_schedule_renders_the_date_control(monkeypatch):
     assert app.date_input[0].label == "Test date schedule *"
 
 
+def test_pqcs_schedule_offers_specialist_only(monkeypatch):
+    candidate = _candidate(status="Incomplete", test_date=None)
+    candidate["scheduled_discipline"] = "PQCS"
+    candidate["discipline"] = "PQCS"
+    candidate["candidate_role"] = "Specialist"
+    _setup_schedule_page(monkeypatch, candidate)
+    monkeypatch.setattr(shared, "cached_disciplines", lambda: ["PQCS"])
+
+    app = AppTest.from_file(
+        str(Path(__file__).parents[1] / "pages" / "2_Candidate_Schedules.py"),
+        default_timeout=15,
+    ).run()
+
+    assert not app.exception
+    role_select = next(select for select in app.selectbox if select.label == "Candidate Role *")
+    assert role_select.options == ["Select role", "Specialist"]
+
+
 def test_remove_candidate_schedule_rejects_completed_or_unscheduled(monkeypatch):
     class FakeCursor:
         def __init__(self, row, has_sub):

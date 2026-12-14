@@ -130,7 +130,7 @@ Commit the secrets **example**, but never the real `.streamlit/secrets.toml` fil
 
 Starter disciplines: Welding QC, Welding Pipeline QC, NDT QC, Mechanical Piping QC, Non-Metallic Piping QC, Civil QC, Coating QC, Electrical QC, Instrumentation QC, E&I QC, Mechanical QC, Telecom QC, Mechanical Pipeline QC, and PQCS. Add questions through the Question bank or Excel import before scheduling assessments.
 
-Candidate roles are selected while scheduling an assessment. NDT QC candidates can be assigned Coordinator or Supervisor; candidates in other disciplines can be assigned Inspector or Supervisor. The same discipline-specific roles apply to question-bank imports and filters.
+Candidate roles are selected while scheduling an assessment. NDT QC candidates can be assigned Coordinator or Supervisor, PQCS candidates are assigned Specialist only, and candidates in other disciplines can be assigned Inspector or Supervisor. The same discipline-specific roles apply to question-bank imports and filters.
 
 Multiple Choice questions are worth exactly 1 point and receive 1 point or zero. Assessment Settings determines the maximum points for Essay, Oral Test, and Practical Test questions in each new assessment. Final percentage is `(Multiple Choice + reviewer-scored points) / total possible points * 100`; the overall CTA must reach 70% to pass. Pending reviewer-scored submissions have no final result. Question snapshots preserve historical grading. Final grades are immutable, repeated form tokens are idempotent, and concurrent reviewers cannot overwrite a finalized grade.
 
