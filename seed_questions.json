@@ -36,7 +36,7 @@
     20
   ],
   [
-    "Piping QC",
+    "Mechanical Piping QC",
     "mcq",
     "Per ASME B31.3, what is standard hydrostatic test pressure for metallic piping systems?",
     "[\"1.1 times design pressure\", \"1.5 times design pressure (adjusted for allowable stress ratio)\", \"Equal to operating pressure\", \"2.0 times maximum allowable pressure\"]",
@@ -45,7 +45,7 @@
     10
   ],
   [
-    "Piping QC",
+    "Mechanical Piping QC",
     "essay",
     "Outline the mandatory verification steps a QC Inspector must perform before authorizing pressure testing (hydrotest) on an installed piping circuit.",
     null,

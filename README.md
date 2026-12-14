@@ -128,7 +128,7 @@ Commit the secrets **example**, but never the real `.streamlit/secrets.toml` fil
 | Reviewer | Create and schedule Candidate accounts, send invitations, add questions/disciplines, review submissions, score Essay and Oral-Practical questions, finalize grades, export results CSV, view assessment analytics for assigned submissions |
 | Admin | Reviewer access, create accounts, edit and delete Candidate accounts, add questions/disciplines, archive/restore questions, record employment verification, view assessment analytics |
 
-Starter disciplines: Welding, Welding (Pipeline), NDT, Piping, Non-Metallic Piping, Civil, Coating, Electrical, Instrumentation, E&I, Mechanical, Telecom, Pipeline QC, and PQCS. Non-Metallic Piping QC, Coating QC, Telecom QC, E&I QC, Mechanical QC, and Welding (Pipeline) QC are available immediately in discipline selectors; add their questions through the Question bank or Excel import before scheduling assessments.
+Starter disciplines: Welding QC, Welding Pipeline QC, NDT QC, Mechanical Piping QC, Non-Metallic Piping QC, Civil QC, Coating QC, Electrical QC, Instrumentation QC, E&I QC, Mechanical QC, Telecom QC, Mechanical Pipeline QC, and PQCS. Add questions through the Question bank or Excel import before scheduling assessments.
 
 Candidate roles are selected while scheduling an assessment. NDT QC candidates can be assigned Coordinator or Supervisor; candidates in other disciplines can be assigned Inspector or Supervisor. The same discipline-specific roles apply to question-bank imports and filters.
 

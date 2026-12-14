@@ -48,10 +48,10 @@ except (ValueError, TypeError):
 
 STARTER_DISCIPLINES = (
     'Cathodic Protection QC', 'Civil QC', 'Coating QC', 'Telecom QC', 'Electrical QC', 'E&I QC', 'Instrumentation QC',
-    'Mechanical QC', 'NDT QC', 'Non-Metallic Piping QC', 'Piping QC', 'Welding QC', 'Welding (Pipeline) QC',
-    'Pipeline QC', 'PQCS', 'Batch Plant Civil QC',
+    'Mechanical QC', 'Mechanical Piping QC', 'Mechanical Pipeline QC', 'NDT QC', 'Non-Metallic Piping QC',
+    'Welding QC', 'Welding Piping QC', 'Welding Pipeline QC', 'PQCS', 'Batch Plant Civil QC',
 )
-RUNTIME_SCHEMA_VERSION = '16'
+RUNTIME_SCHEMA_VERSION = '17'
 
 DEFAULT_ASSESSMENT_SETTINGS = {
     'mcq': (30, 1),
@@ -418,6 +418,7 @@ def init_db():
             c.execute("CREATE INDEX IF NOT EXISTS users_candidate_date_idx ON users(role, test_date)")
             c.execute("INSERT INTO schema_info (key, value) VALUES ('question_template_v1', 'true') ON CONFLICT (key) DO UPDATE SET value='true'")
 
+        _migrate_discipline_names(c)
         _migrate_candidate_roles(c)
 
         c.cursor().executemany(
@@ -483,6 +484,59 @@ def init_db():
             "INSERT INTO schema_info (key, value) VALUES ('runtime_schema_version', %s) "
             "ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value",
             (RUNTIME_SCHEMA_VERSION,),
+        )
+
+
+def _migrate_discipline_names(connection):
+    """Rename legacy discipline labels across live application records."""
+    legacy_names = {
+        'Piping QC': 'Mechanical Piping QC',
+        'Pipeline QC': 'Mechanical Pipeline QC',
+        'Welding (Pipeline) QC': 'Welding Pipeline QC',
+    }
+    for old_name, new_name in legacy_names.items():
+        connection.execute(
+            'UPDATE questions SET discipline=%s WHERE discipline=%s',
+            (new_name, old_name),
+        )
+        connection.execute(
+            'UPDATE archived_questions SET discipline=%s WHERE discipline=%s',
+            (new_name, old_name),
+        )
+        connection.execute(
+            'UPDATE users SET discipline=%s WHERE discipline=%s',
+            (new_name, old_name),
+        )
+        connection.execute(
+            'UPDATE users SET scheduled_discipline=%s WHERE scheduled_discipline=%s',
+            (new_name, old_name),
+        )
+        connection.execute(
+            """
+            UPDATE users
+            SET assigned_disciplines = ARRAY(
+                SELECT CASE WHEN item=%s THEN %s ELSE item END
+                FROM unnest(assigned_disciplines) AS item
+            )
+            WHERE %s = ANY(assigned_disciplines)
+            """,
+            (old_name, new_name, old_name),
+        )
+        connection.execute(
+            """
+            UPDATE users
+            SET previous_schedules = REPLACE(previous_schedules::text, %s, %s)::jsonb
+            WHERE previous_schedules::text LIKE '%%' || %s || '%%'
+            """,
+            (old_name, new_name, old_name),
+        )
+        connection.execute(
+            """
+            UPDATE assessment_drafts
+            SET payload = REPLACE(payload::text, %s, %s)::jsonb
+            WHERE payload::text LIKE '%%' || %s || '%%'
+            """,
+            (old_name, new_name, old_name),
         )
 
 
