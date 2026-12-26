@@ -209,7 +209,7 @@ else:
                         raise ValueError("Candidate Role is required.")
                     if project_assignment == "Select project assignment":
                         raise ValueError("Project Assignment is required.")
-                    db.update_candidate_schedule(
+                    scheduled_username = db.update_candidate_schedule(
                         user["id"], candidate["id"], schedule_date,
                         project_assignment, scheduled_discipline, candidate_role,
                         test_suspension_allowed,
@@ -221,7 +221,7 @@ else:
                     clear_read_caches()
                     st.session_state.candidate_schedule_saved = {
                         "candidate_name": candidate["name"],
-                        "username": candidate["username"],
+                        "username": scheduled_username,
                         "temporary_password": temporary_password,
                         "test_date": schedule_date.strftime("%A, %d %B %Y"),
                         "discipline": scheduled_discipline,

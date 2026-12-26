@@ -32,7 +32,6 @@ digraph QCCandidateInterview {
     assessment [label="Randomized MCQ pages of five\n(50% easy, 30% moderate, 20% difficult),\nessay, oral and practical assessment"];
     draft [label="Persist draft and timer state,\nincluding authorized suspended timers\nand a 10-second resume buffer"];
     submit [label="Submit assessment"];
-    results [label="View results and\nfeedback"];
 
     create [label="Create candidate and\nreviewer accounts"];
     confirm_delete_candidate [label="Confirm permanent\ncandidate account deletion"];
@@ -67,7 +66,7 @@ digraph QCCandidateInterview {
     draft -> login [label="authorized sign-out pauses MCQ or Essay timer"];
     login -> assessment [label="sign-in resumes suspended timer"];
     assessment -> submit;
-    submit -> results [label="sign back in to view"];
+    submit -> database [label="store submission and retire candidate username and login"];
 
     staff -> create;
     staff -> schedule;
@@ -90,7 +89,6 @@ digraph QCCandidateInterview {
 
     app -> database;
     assessment -> database [label="drafts and submissions"];
-    submit -> database;
     grade -> database [label="review drafts, answer detail and final stored category scores"];
     assessment_project -> database [label="per-assessment project attribution"];
     create -> database;

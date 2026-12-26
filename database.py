@@ -5,6 +5,7 @@ import json
 import logging
 import math
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -51,7 +52,7 @@ STARTER_DISCIPLINES = (
     'Mechanical QC', 'Mechanical Piping QC', 'Mechanical Pipeline QC', 'NDT QC', 'Non-Metallic Piping QC',
     'Welding QC', 'Welding Piping QC', 'Welding Pipeline QC', 'PQCS', 'Batch Plant Civil QC',
 )
-RUNTIME_SCHEMA_VERSION = '17'
+RUNTIME_SCHEMA_VERSION = '18'
 
 DEFAULT_ASSESSMENT_SETTINGS = {
     'mcq': (30, 1),
@@ -266,6 +267,9 @@ def init_db():
         c.execute('CREATE TABLE IF NOT EXISTS schema_info (key TEXT PRIMARY KEY, value TEXT)')
         _ensure_employment_verification_schema(c)
         _ensure_submission_score_storage(c)
+        # Candidate usernames are removed after a completed assessment. Existing
+        # installations must allow NULL here before that retirement can occur.
+        c.execute("ALTER TABLE users ALTER COLUMN username DROP NOT NULL")
         runtime_version = c.execute(
             "SELECT value FROM schema_info WHERE key='runtime_schema_version'"
         ).fetchone()
@@ -774,6 +778,17 @@ def username_exists(username):
         return c.execute('SELECT 1 FROM users WHERE username=%s LIMIT 1', (username.strip().lower(),)).fetchone() is not None
 
 
+def _automatic_candidate_username(name, candidate_id):
+    """Return the preferred base username for a newly scheduled candidate."""
+    name_parts = re.findall(r'[a-z0-9]+', str(name or '').lower())
+    if name_parts:
+        first_name = name_parts[0]
+        if first_name in {'mohammad', 'mohammed', 'mohamad', 'mohamed', 'md'} and len(name_parts) > 1:
+            return name_parts[1]
+        return first_name
+    return f'candidate-{candidate_id}'
+
+
 def maintenance_mode():
     with connection() as c:
         row = c.execute("SELECT value FROM app_settings WHERE key='maintenance_mode'").fetchone()
@@ -1040,9 +1055,10 @@ def update_candidate_schedule(
         raise ValueError('Select a candidate role valid for the scheduled discipline.')
     with connection() as c:
         require(c, actor, ('Admin', 'Reviewer'))
+        c.execute('SELECT pg_advisory_xact_lock(%s)', (candidate_id,))
         if not project_assignment or not str(project_assignment).strip() or not scheduled_discipline:
             raise ValueError('Candidate Discipline and Project Assignment are required.')
-        current_user = c.execute("SELECT email, test_date, project_assignment, scheduled_discipline, discipline, previous_schedules FROM users WHERE id=%s", (candidate_id,)).fetchone()
+        current_user = c.execute("SELECT username, name, email, test_date, project_assignment, scheduled_discipline, discipline, previous_schedules FROM users WHERE id=%s", (candidate_id,)).fetchone()
         if not current_user:
             raise ValueError('Candidate account not found.')
         
@@ -1055,8 +1071,23 @@ def update_candidate_schedule(
                 'scheduled_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
             })
             
-        c.execute("UPDATE users SET test_date=%s, project_assignment=%s, scheduled_discipline=%s, candidate_role=%s, test_suspension_allowed=%s, previous_schedules=%s::jsonb, invitation_sent_at=NULL WHERE id=%s AND role='Candidate'",
-                  (test_date, str(project_assignment).strip(), scheduled_discipline, candidate_role, bool(test_suspension_allowed), json.dumps(history), candidate_id))
+        username = current_user.get('username')
+        if not username:
+            username_base = _automatic_candidate_username(current_user['name'], candidate_id)
+            username = username_base
+            suffix = 1
+            while c.execute(
+                'SELECT 1 FROM users WHERE username=%s LIMIT 1', (username,)
+            ).fetchone():
+                username = f'{username_base}-{suffix}'
+                suffix += 1
+        updated = c.execute(
+            "UPDATE users SET username=%s, test_date=%s, project_assignment=%s, scheduled_discipline=%s, candidate_role=%s, test_suspension_allowed=%s, previous_schedules=%s::jsonb, invitation_sent_at=NULL WHERE id=%s AND role='Candidate' RETURNING username",
+            (username, test_date, str(project_assignment).strip(), scheduled_discipline, candidate_role, bool(test_suspension_allowed), json.dumps(history), candidate_id),
+        ).fetchone()
+        if not updated:
+            raise ValueError('Candidate account not found.')
+        return updated['username']
 
 
 def update_assessment_project(actor, submission_id, project_assignment):
@@ -1552,7 +1583,11 @@ def submit(actor, discipline, responses, token, candidate_details=None, question
             'INSERT INTO answers(submission_id,question_id,submitted_answer,awarded_score,snapshot) VALUES (%s,%s,%s,%s,%s)',
             answer_rows,
         )
-        c.execute("UPDATE users SET test_date=NULL WHERE id=%s AND role='Candidate'", (actor,))
+        c.execute(
+            "UPDATE users SET test_date=NULL, username=NULL, password=%s, active_login_token=NULL "
+            "WHERE id=%s AND role='Candidate'",
+            (password_hash(secrets.token_urlsafe(32)), actor),
+        )
         return sid
 
 

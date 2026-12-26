@@ -49,6 +49,59 @@ def test_candidate_login_requires_scheduled_date(accounts):
     assert db.authenticate('future', PASSWORD) is None
 
 
+def test_submission_retires_candidate_username_and_login(accounts):
+    sid, _ = attempt(accounts, token='retire-candidate-credentials')
+
+    assert sid
+    assert db.authenticate('alice', PASSWORD) is None
+    with db.connection() as c:
+        candidate = c.execute(
+            'SELECT username, active_login_token FROM users WHERE id=%s',
+            (accounts['alice'],),
+        ).fetchone()
+    assert candidate['username'] is None
+    assert candidate['active_login_token'] is None
+
+
+def test_rescheduled_candidate_username_uses_incrementing_suffix(accounts):
+    candidate_id = accounts['alice']
+    base_username = 'ali'
+    db.create_user(
+        base_username, 'Existing One', PASSWORD, 'Reviewer', actor=accounts['admin'],
+        email='existing-one@example.com',
+    )
+    db.create_user(
+        f'{base_username}-1', 'Existing Two', PASSWORD, 'Reviewer', actor=accounts['admin'],
+        email='existing-two@example.com',
+    )
+    with db.connection() as c:
+        c.execute(
+            "UPDATE users SET name='Mohammad Ali', username=NULL WHERE id=%s",
+            (candidate_id,),
+        )
+
+    username = db.update_candidate_schedule(
+        accounts['admin'], candidate_id, date.today(), 'Unassigned', 'Welding QC',
+    )
+
+    assert username == f'{base_username}-2'
+
+
+@pytest.mark.parametrize(
+    ('name', 'expected'),
+    [
+        ('Ahmed Hassan', 'ahmed'),
+        ('Mohammad Ali', 'ali'),
+        ('Mohammed Saleh', 'saleh'),
+        ('Mohamad Noor', 'noor'),
+        ('Mohamed Omar', 'omar'),
+        ('Md. Iqbal', 'iqbal'),
+    ],
+)
+def test_automatic_candidate_username_uses_required_name_part(name, expected):
+    assert db._automatic_candidate_username(name, 7) == expected
+
+
 def test_admin_can_delete_candidate_account_and_assessment_data(accounts):
     sid, _ = attempt(accounts, token='candidate-account-deletion')
     db.save_assessment_draft(accounts['alice'], {'assessment_phase': 'mcq'})
