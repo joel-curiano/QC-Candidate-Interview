@@ -42,6 +42,7 @@ def test_auth_and_roles(accounts):
     assert 'Welding Pipeline QC' in db.disciplines()
     assert 'Welding Piping QC' in db.disciplines()
     assert 'Mechanical Piping QC' in db.disciplines()
+    assert 'Mechanical Piping (RTR/RTP) QC' in db.disciplines()
     assert 'Mechanical Pipeline QC' in db.disciplines()
     assert 'Coating (Internal) QC' in db.disciplines()
 

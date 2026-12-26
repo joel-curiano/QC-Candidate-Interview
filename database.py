@@ -49,7 +49,7 @@ except (ValueError, TypeError):
 
 STARTER_DISCIPLINES = (
     'Cathodic Protection QC', 'Civil QC', 'Coating QC', 'Coating (Internal) QC', 'Telecom QC', 'Electrical QC', 'E&I QC', 'Instrumentation QC',
-    'Mechanical QC', 'Mechanical Piping QC', 'Mechanical Pipeline QC', 'NDT QC', 'Non-Metallic Piping QC',
+    'Mechanical QC', 'Mechanical Piping QC', 'Mechanical Piping (RTR/RTP) QC', 'Mechanical Pipeline QC', 'NDT QC', 'Non-Metallic Piping QC',
     'Welding QC', 'Welding Piping QC', 'Welding Pipeline QC', 'PQCS', 'Batch Plant Civil QC',
 )
 RUNTIME_SCHEMA_VERSION = '18'
