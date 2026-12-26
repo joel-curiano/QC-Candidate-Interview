@@ -48,7 +48,7 @@ except (ValueError, TypeError):
     DB_ADVISORY_LOCK_ID = 74192001
 
 STARTER_DISCIPLINES = (
-    'Cathodic Protection QC', 'Civil QC', 'Coating QC', 'Telecom QC', 'Electrical QC', 'E&I QC', 'Instrumentation QC',
+    'Cathodic Protection QC', 'Civil QC', 'Coating QC', 'Coating (Internal) QC', 'Telecom QC', 'Electrical QC', 'E&I QC', 'Instrumentation QC',
     'Mechanical QC', 'Mechanical Piping QC', 'Mechanical Pipeline QC', 'NDT QC', 'Non-Metallic Piping QC',
     'Welding QC', 'Welding Piping QC', 'Welding Pipeline QC', 'PQCS', 'Batch Plant Civil QC',
 )
